@@ -30,11 +30,11 @@ vec3 tripWarp(vec3 p, vec3 cam) {
   if (u_trip < 0.001) return p;
   float t = u_tripT;
   // waves grow with distance so the road under the car stays put
-  float far = smoothstep(4.0, 45.0, distance(p.xz, cam.xz));
+  float far = smoothstep(12.0, 70.0, distance(p.xz, cam.xz));
   float a = u_trip * far;
-  p.y += a * (sin(p.x * 0.11 + t * 2.3) * cos(p.z * 0.09 - t * 1.9) * 2.2 + sin(distance(p.xz, cam.xz) * 0.12 - t * 3.0) * 1.4);
-  p.x += a * sin(p.z * 0.07 + p.y * 0.2 + t * 1.3) * 1.5;
-  p.z += a * cos(p.x * 0.06 - t * 1.1) * 1.5;
+  p.y += a * (sin(p.x * 0.11 + t * 2.3) * cos(p.z * 0.09 - t * 1.9) * 1.1 + sin(distance(p.xz, cam.xz) * 0.12 - t * 3.0) * 0.6);
+  p.x += a * sin(p.z * 0.07 + p.y * 0.2 + t * 1.3) * 0.6;
+  p.z += a * cos(p.x * 0.06 - t * 1.1) * 0.6;
   return p;
 }
 `;
@@ -50,14 +50,14 @@ vec3 tripHue(float h) {
 /** Texture coordinates that swim during the trip. */
 vec2 tripUv(vec2 uv, vec3 p) {
   if (u_trip < 0.001) return uv;
-  return uv + u_trip * 0.09 * vec2(sin(p.y * 0.7 + p.z * 0.21 + u_tripT * 3.1), cos(p.x * 0.5 - p.y * 0.3 - u_tripT * 2.6));
+  return uv + u_trip * 0.04 * vec2(sin(p.y * 0.7 + p.z * 0.21 + u_tripT * 3.1), cos(p.x * 0.5 - p.y * 0.3 - u_tripT * 2.6));
 }
 vec3 applyFog(vec3 c, float dist) {
   if (u_trip > 0.001) {
     // rainbow rings rolling out from the camera, keeping the scene's light and shade
     float l = dot(c, vec3(0.299, 0.587, 0.114));
     vec3 r = tripHue(fract(dist * 0.012 - u_tripT * 0.4 + l * 0.9));
-    c = mix(c, r * (0.3 + l * 1.6), u_trip * 0.7);
+    c = mix(c, r * (0.3 + l * 1.6), u_trip * 0.4);
   }
   float f = 1.0 - exp(-pow(dist * u_fogDensity, 1.6));
   return mix(c, u_fogColor, clamp(f, 0.0, 1.0));
@@ -482,9 +482,9 @@ void main(void) {
   if (u_trip > 0.001) {
     vec2 q = suv - 0.5;
     float r = length(q);
-    float a = atan(q.y, q.x) + u_trip * 0.45 * sin(r * 10.0 - u_tripT * 2.2);
-    q = vec2(cos(a), sin(a)) * r * (1.0 + u_trip * 0.06 * sin(u_tripT * 1.7));
-    suv = 0.5 + q + u_trip * 0.012 * vec2(sin(suv.y * 24.0 + u_tripT * 4.0), cos(suv.x * 19.0 + u_tripT * 3.3));
+    float a = atan(q.y, q.x) + u_trip * 0.07 * sin(r * 10.0 - u_tripT * 2.2);
+    q = vec2(cos(a), sin(a)) * r * (1.0 + u_trip * 0.025 * sin(u_tripT * 1.7));
+    suv = 0.5 + q + u_trip * 0.004 * vec2(sin(suv.y * 24.0 + u_tripT * 4.0), cos(suv.x * 19.0 + u_tripT * 3.3));
   }
 
   // composite-video horizontal smear
@@ -492,11 +492,11 @@ void main(void) {
   vec3 c = cc.rgb * 0.8 + texture2D(u_cur, suv - px).rgb * 0.13 + texture2D(u_cur, suv + px).rgb * 0.07;
   if (u_trip > 0.001) {
     // colour channels drift apart, and the last frame lingers as a zooming ghost
-    vec2 off = u_trip * 0.011 * vec2(cos(u_tripT * 2.1), sin(u_tripT * 1.6));
+    vec2 off = u_trip * 0.006 * vec2(cos(u_tripT * 2.1), sin(u_tripT * 1.6));
     c.r = mix(c.r, texture2D(u_cur, suv + off).r, u_trip);
     c.b = mix(c.b, texture2D(u_cur, suv - off).b, u_trip);
     vec3 ghost = texture2D(u_prev, (suv - 0.5) * 0.96 + 0.5).rgb;
-    c = mix(c, max(c, hueRot(ghost, 1.5)), u_trip * 0.45);
+    c = mix(c, max(c, hueRot(ghost, 1.5)), u_trip * 0.3);
   }
 
   // interlace: every other line still holds the previous field
@@ -527,7 +527,7 @@ void main(void) {
   c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.1);
   if (u_trip > 0.001) {
     c = hueRot(c, u_trip * u_tripT * 1.8);
-    c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.0 + u_trip * 0.9);
+    c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.0 + u_trip * 0.5);
   }
 
   // 16-bit framebuffer with ordered dither
