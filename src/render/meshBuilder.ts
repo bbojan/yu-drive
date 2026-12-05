@@ -71,6 +71,31 @@ export class MeshBuilder {
     this.flatQuad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], uv, color, alpha);
   }
 
+  /** Flip any triangle (from index `from`) whose winding faces toward `centre(mid)`. */
+  orientOutward(centre: (x: number, y: number, z: number) => number[], from = 0) {
+    const P = this.pos, I = this.idx;
+    for (let t = from; t < I.length; t += 3) {
+      const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+      const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const mx = (P[a] + P[b] + P[c]) / 3, my = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, mz = (P[a + 2] + P[b + 2] + P[c + 2]) / 3;
+      const o = centre(mx, my, mz);
+      if (nx * (mx - o[0]) + ny * (my - o[1]) + nz * (mz - o[2]) < 0) {
+        const tmp = I[t + 1];
+        I[t + 1] = I[t + 2];
+        I[t + 2] = tmp;
+        // flat-shaded parts: the stored normal must follow the new winding
+        const l = Math.hypot(nx, ny, nz) || 1;
+        for (const k of [I[t], I[t + 1], I[t + 2]]) {
+          this.nrm[k * 3] = -nx / l;
+          this.nrm[k * 3 + 1] = -ny / l;
+          this.nrm[k * 3 + 2] = -nz / l;
+        }
+      }
+    }
+  }
+
   build(device: pc.GraphicsDevice): pc.Mesh {
     const mesh = new pc.Mesh(device);
     mesh.setPositions(new Float32Array(this.pos));

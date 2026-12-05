@@ -229,9 +229,9 @@ function loftBody(mb: MeshBuilder, shape: Shape) {
     for (let k = 0; k < K; k++) {
       const a = base + r * K + k, b = base + r * K + ((k + 1) % K);
       const c = base + (r + 1) * K + ((k + 1) % K), d = base + (r + 1) * K + k;
-      // orientation chosen so faces point outward (+x side at k~0..K/2)
-      mb.tri(a, c, b);
-      mb.tri(a, d, c);
+      // counter-clockwise seen from outside
+      mb.tri(a, b, c);
+      mb.tri(a, c, d);
     }
   // end caps (flat)
   for (const [ri, dir] of [[0, -1], [R - 1, 1]] as const) {
@@ -452,6 +452,8 @@ export function buildWheelMesh(device: pc.GraphicsDevice, r: number, w: number) 
       mb.flatTri(hub, [0.85, 0.86, 0.88], TRIM);
     }
   }
+  // tread faces point away from the axle, side faces away from the centre plane
+  mb.orientOutward(() => [0, 0, 0]);
   return mb.build(device);
 }
 

@@ -85,7 +85,7 @@ class Game {
   editingNick = false;
   paused = false;
   pauseSel = 0;
-  camMode = 0;
+  camMode = 1; // start in the far chase camera
   camNameT = 0;
   camPos = new pc.Vec3();
   camLook = new pc.Vec3();
