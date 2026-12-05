@@ -125,6 +125,9 @@ export class Radio {
     };
     window.addEventListener('pointerdown', kick, true);
     window.addEventListener('keydown', kick, true);
+    // Try right away too (works in autopilot / when the browser already allows
+    // autoplay for this site); if blocked, the first input above starts it.
+    this.play();
     this.root.addEventListener('pointerdown', () => (this.userTouched = true));
   }
 
@@ -139,7 +142,10 @@ export class Radio {
     this.audio.src = STATIONS[this.current].url;
     this.playing = true;
     this.render('TUNING...');
-    this.audio.play().catch(() => { this.playing = false; this.render('NO SIGNAL'); });
+    this.audio.play().catch((err: DOMException) => {
+      this.playing = false;
+      this.render(err?.name === 'NotAllowedError' ? 'PRESS ANY KEY' : 'NO SIGNAL');
+    });
   }
 
   pause() {
