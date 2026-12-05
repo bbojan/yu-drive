@@ -167,8 +167,8 @@ export class Hud {
     this.text('8 CARS  *  HALF DRY, HALF RAIN', cx, 214, 11, '#9ab', 'center');
     this.text('a game by BOJAN BOZINOVSKI - BUSH', cx, this.h - 62, 11, '#ffd23a', 'center');
     if (Math.floor(t * 2) % 2 === 0) this.text(padHint ? 'PRESS (A) / START' : 'PRESS ENTER', cx, 300, 18, '#fff', 'center');
-    this.text('ARROWS/WASD drive  SPACE handbrake  C camera  R reset  ESC pause  M radio', cx, this.h - 40, 10, '#9ab', 'center');
-    this.text('PAD: stick steer  RT gas  LT brake  A handbrake  Y camera', cx, this.h - 26, 10, '#9ab', 'center');
+    this.text('ARROWS/WASD drive  SPACE handbrake  C camera  R reset  ESC pause  M radio  N station', cx, this.h - 40, 10, '#9ab', 'center');
+    this.text('PAD: stick steer  RT gas  LT brake  A handbrake  Y camera  LB station', cx, this.h - 26, 10, '#9ab', 'center');
   }
 
   select(carIdx: number, colorIdx: number, row: number, laps: number, nick: string, editingNick: boolean, t: number) {

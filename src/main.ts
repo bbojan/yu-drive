@@ -284,6 +284,7 @@ class Game {
     this.time += dt;
     this.stateTime += dt;
     this.input.poll();
+    this.radio.pollPad();
     const actions = this.input.consume();
     this.r.resize();
     this.hud.resize(Math.round((this.r.internalW * 448) / 540), 448);

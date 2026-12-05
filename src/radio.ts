@@ -34,6 +34,10 @@ const CSS = `
 #radio .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
 #radio .pp { width: 34px; height: 24px; background: #ffd23a; color: #111; border: 0; box-shadow: 2px 2px 0 #000; }
 #radio input[type=range] { flex: 1; accent-color: #ffd23a; }
+#radio-toast { position: fixed; left: 50%; top: 68%; transform: translateX(-50%) skewX(-12deg); z-index: 21; pointer-events: none;
+  font: bold 18px "Courier New", monospace; color: #9cff5a; background: rgba(10,20,6,0.85); border-top: 2px solid #ffd23a; border-bottom: 2px solid #ffd23a;
+  padding: 6px 18px; letter-spacing: 2px; text-shadow: 0 0 3px #6f6, 2px 2px 0 #000; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
+#radio-toast.show { opacity: 1; }
 `;
 
 // 16x12 pixel-art car stereo icon, drawn with rects so it stays crisp.
@@ -57,6 +61,9 @@ export class Radio {
   private current = DEFAULT_STATION;
   playing = false;
   private userTouched = false;
+  private toastEl!: HTMLDivElement;
+  private toastTimer = 0;
+  private padPrev = false;
 
   constructor() {
     const style = document.createElement('style');
@@ -107,11 +114,16 @@ export class Radio {
     this.root.append(this.head, panel);
     document.body.appendChild(this.root);
 
-    this.audio.addEventListener('playing', () => this.render('LIVE'));
+    this.toastEl = document.createElement('div');
+    this.toastEl.id = 'radio-toast';
+    document.body.appendChild(this.toastEl);
+    this.audio.addEventListener('playing', () => { this.render('LIVE'); this.toast(); });
     this.audio.addEventListener('waiting', () => this.render('TUNING...'));
     this.audio.addEventListener('error', () => { if (this.playing) { this.playing = false; this.render('NO SIGNAL'); } });
     window.addEventListener('keydown', (e) => {
-      if ((e.key === 'm' || e.key === 'M') && document.activeElement?.tagName !== 'INPUT') { this.userTouched = true; this.toggle(); }
+      if (document.activeElement?.tagName === 'INPUT') return;
+      if (e.key === 'm' || e.key === 'M') { this.userTouched = true; this.toggle(); }
+      if ((e.key === 'n' || e.key === 'N') && !e.repeat) { this.userTouched = true; this.step(e.shiftKey ? -1 : 1); }
     });
     this.render();
 
@@ -131,6 +143,28 @@ export class Radio {
     this.root.addEventListener('pointerdown', () => (this.userTouched = true));
   }
 
+  /** Next / previous station (N, Shift+N, gamepad LB). */
+  step(dir: number) {
+    this.tune((this.current + dir + STATIONS.length) % STATIONS.length, true);
+  }
+
+  /** Big station name across the screen for a few seconds. */
+  toast(text?: string) {
+    this.toastEl.textContent = `\u266A ${text ?? STATIONS[this.current].name}`;
+    this.toastEl.classList.add('show');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), 2800);
+  }
+
+  /** Gamepad LB = next station. Called every frame. */
+  pollPad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let lb = false;
+    for (const p of pads) if (p && p.connected && p.buttons[4]?.pressed) lb = true;
+    if (lb && !this.padPrev) { this.userTouched = true; this.step(1); }
+    this.padPrev = lb;
+  }
+
   tune(i: number, play: boolean) {
     this.current = i;
     if (play) this.play();
@@ -142,6 +176,7 @@ export class Radio {
     this.audio.src = STATIONS[this.current].url;
     this.playing = true;
     this.render('TUNING...');
+    this.toast();
     this.audio.play().catch((err: DOMException) => {
       this.playing = false;
       this.render(err?.name === 'NotAllowedError' ? 'PRESS ANY KEY' : 'NO SIGNAL');
