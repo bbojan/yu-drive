@@ -15,13 +15,24 @@ import { clamp, lerp, rng } from './util';
 import { Radio } from './radio';
 
 type State = 'loading' | 'title' | 'select' | 'countdown' | 'race' | 'results';
-const AI_NAMES = ['ZOKI', 'GOCE', 'BOBI', 'VASKO', 'MILE', 'TONI', 'DRAGI'];
+// Rivals: plate code of another republic / province + a name from there.
+const AI_DRIVERS: [string, string][] = [
+  ['SI', 'JANEZ'],   // Slovenia
+  ['HR', 'IVICA'],   // Croatia
+  ['BA', 'MIRZA'],   // Bosnia and Herzegovina
+  ['RS', 'DRAGAN'],  // Serbia
+  ['CG', 'MILO'],    // Montenegro
+  ['TS', 'BRUNO'],   // Trieste
+  ['BG', 'BRANKO'],  // Belgrade
+];
+const PLAYER_PLATE = 'MK';
 const DT = 1 / 120;
 
 interface Racer {
   spec: CarSpec;
   color: number[];
   name: string;
+  plate: string;
   phys: CarPhysics;
   ai: AIDriver | null;
   root: pc.Entity;
@@ -157,7 +168,7 @@ class Game {
     this.app.root.addChild(this.sky);
   }
 
-  private makeRacer(spec: CarSpec, color: number[], name: string, isPlayer: boolean): Racer {
+  private makeRacer(spec: CarSpec, color: number[], name: string, isPlayer: boolean, plate = PLAYER_PLATE): Racer {
     const device = this.app.graphicsDevice;
     const root = new pc.Entity(name);
     const body = new pc.Entity('body');
@@ -166,14 +177,14 @@ class Game {
     const mat = M.carMaterial(color);
     body.addComponent('render', { meshInstances: [new pc.MeshInstance(build.mesh, mat)], layers: [this.r.layers.world.id] });
     // Yugoslav-style plates: the driver's name goes on the rear plate
-    const nickTex = plateTexture(device, name);
+    const nickTex = plateTexture(device, plate, name);
     const nickMat = M.worldMaterial(nickTex, 0, false);
     const pq = plateQuad(device, 0.52, 0.13);
     const rearPlate = new pc.Entity('plateRear');
     rearPlate.addComponent('render', { meshInstances: [new pc.MeshInstance(pq, nickMat)], layers: [this.r.layers.world.id] });
     rearPlate.setLocalPosition(0, build.plateRear.y, build.plateRear.z);
     body.addChild(rearPlate);
-    const frontTex = plateTexture(device, `${100 + Math.floor(Math.random() * 899)}-${10 + Math.floor(Math.random() * 89)}`);
+    const frontTex = plateTexture(device, plate, `${100 + Math.floor(Math.random() * 899)}-${10 + Math.floor(Math.random() * 89)}`);
     const frontPlate = new pc.Entity('plateFront');
     frontPlate.addComponent('render', { meshInstances: [new pc.MeshInstance(pq, M.worldMaterial(frontTex, 0, false))], layers: [this.r.layers.world.id] });
     frontPlate.setLocalPosition(0, build.plateFront.y, build.plateFront.z);
@@ -204,7 +215,7 @@ class Game {
     root.addChild(blob);
     this.app.root.addChild(root);
     return {
-      spec, color, name, phys: new CarPhysics(spec), ai: null, root, body, wheels, pivots, mat, nickTex, nickMat, blob,
+      spec, color, name, plate, phys: new CarPhysics(spec), ai: null, root, body, wheels, pivots, mat, nickTex, nickMat, blob,
       progress: 0, maxLap: 0, lapStart: 0, best: null, last: null, finish: null, shade: 1, bodyPitch: 0, bodyRoll: 0, bounce: 0, wrongTime: 0, isPlayer,
     };
   }
@@ -221,11 +232,11 @@ class Game {
     const R = rng(Math.floor(Math.random() * 1e9));
     const others = CARS.map((_, i) => i).filter((i) => i !== this.carIdx);
     others.sort(() => R() - 0.5);
-    const names = [...AI_NAMES].sort(() => R() - 0.5);
+    const drivers = [...AI_DRIVERS].sort(() => R() - 0.5);
     others.forEach((ci, k) => {
       const spec = CARS[ci];
       const col = spec.colors[Math.floor(R() * spec.colors.length)];
-      const rc = this.makeRacer(spec, col, names[k], false);
+      const rc = this.makeRacer(spec, col, drivers[k][1], false, drivers[k][0]);
       // faster cars get slightly more conservative drivers so the field stays mixed
       rc.ai = new AIDriver(0.86 + R() * 0.1, 0.5 + R() * 0.5);
       this.racers.push(rc);
@@ -485,7 +496,7 @@ class Game {
       }
     }
     const sorted = [...this.racers].sort((a, b) => (a.finish ?? 1e9) - (b.finish ?? 1e9));
-    this.results = sorted.map((r) => ({ name: r.name.toUpperCase(), car: r.spec.name, isPlayer: r.isPlayer, time: r.finish, best: r.best, color: r.color }));
+    this.results = sorted.map((r) => ({ name: `${r.plate} ${r.name.toUpperCase()}`, car: r.spec.name, isPlayer: r.isPlayer, time: r.finish, best: r.best, color: r.color }));
     this.setState('results');
     this.audio.silenceCars();
   }

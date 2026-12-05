@@ -341,8 +341,8 @@ export function makeTextures(device: pc.GraphicsDevice): Textures {
   return { asphalt, gravel, ground, rock, pine, needles, clump, canopy, bark, bush, rail, facade, white, banner, clouds, puddle, water };
 }
 
-/** Yugoslav-style licence plate: black plate, white characters, red star. */
-export function plateTexture(device: pc.GraphicsDevice, text: string) {
+/** Yugoslav-style licence plate: black plate, white characters, "XX - TEXT". */
+export function plateTexture(device: pc.GraphicsDevice, code: string, text: string) {
   const c = makeCanvas(96, 24);
   const ctx = c.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
@@ -350,37 +350,24 @@ export function plateTexture(device: pc.GraphicsDevice, text: string) {
   ctx.fillRect(0, 0, 96, 24);
   ctx.fillStyle = '#111';
   ctx.fillRect(1, 1, 94, 22);
-  ctx.fillStyle = '#eee';
-  ctx.font = 'bold 14px "Courier New", monospace';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('SK', 4, 12.5);
-  // star
-  ctx.fillStyle = '#d42020';
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 2.2 : 5;
-    ctx.lineTo(29 + Math.cos(a) * r, 12 + Math.sin(a) * r);
-  }
-  ctx.fill();
-  const t = text.toUpperCase().slice(0, 8);
-  let size = 14;
+  const t = `${code} - ${text}`.toUpperCase().slice(0, 14);
+  let size = 15;
   ctx.font = `bold ${size}px "Courier New", monospace`;
-  while (ctx.measureText(t).width > 58 && size > 7) {
+  while (ctx.measureText(t).width > 88 && size > 7) {
     size--;
     ctx.font = `bold ${size}px "Courier New", monospace`;
   }
   ctx.fillStyle = '#eee';
   ctx.textAlign = 'center';
-  ctx.fillText(t, 64, 12.5);
+  ctx.textBaseline = 'middle';
+  ctx.fillText(t, 48, 12.5);
   // hard threshold: no anti-aliasing, pure pixels
   const img = ctx.getImageData(0, 0, 96, 24);
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) {
-    const red = d[i] > 150 && d[i + 1] < 90;
     const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
-    if (red) { d[i] = 212; d[i + 1] = 32; d[i + 2] = 32; }
-    else if (lum > 110) { d[i] = d[i + 1] = d[i + 2] = 236; }
-    else { d[i] = d[i + 1] = d[i + 2] = 17; }
+    const v = lum > 110 ? 236 : 17;
+    d[i] = d[i + 1] = d[i + 2] = v;
     d[i + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
