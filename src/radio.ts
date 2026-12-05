@@ -66,13 +66,14 @@ export class Radio {
   private toastEl!: HTMLDivElement;
   private toastTimer = 0;
   private padPrev = false;
+  private volEl!: HTMLInputElement;
 
   constructor() {
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.appendChild(style);
     this.audio.preload = 'none';
-    this.audio.volume = 0.6;
+    this.audio.volume = Number(localStorage.getItem('yudrive.music') ?? 0.8);
 
     this.root = document.createElement('div');
     this.root.id = 'radio';
@@ -109,7 +110,8 @@ export class Radio {
     vol.max = '1';
     vol.step = '0.05';
     vol.value = String(this.audio.volume);
-    vol.addEventListener('input', () => (this.audio.volume = Number(vol.value)));
+    vol.addEventListener('input', () => this.setVolume(Number(vol.value)));
+    this.volEl = vol;
     vol.addEventListener('keydown', (e) => e.preventDefault());
     row.append(this.pp, vol);
     panel.appendChild(row);
@@ -144,6 +146,17 @@ export class Radio {
     // autoplay for this site); if blocked, the first input above starts it.
     this.play();
     this.root.addEventListener('pointerdown', () => (this.userTouched = true));
+  }
+
+  get volume() {
+    return this.audio.volume;
+  }
+
+  /** Music volume 0..1 (also driven from the pause menu), remembered. */
+  setVolume(v: number) {
+    this.audio.volume = Math.max(0, Math.min(1, v));
+    if (this.volEl) this.volEl.value = String(this.audio.volume);
+    try { localStorage.setItem('yudrive.music', String(this.audio.volume)); } catch { /* private mode */ }
   }
 
   /** Next / previous station (N, Shift+N, gamepad LB). */

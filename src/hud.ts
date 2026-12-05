@@ -228,17 +228,19 @@ export class Hud {
     }
   }
 
-  select(carIdx: number, colorIdx: number, row: number, laps: number, nick: string, editingNick: boolean, t: number) {
+  select(carIdx: number, colorIdx: number, row: number, laps: number, nick: string, editingNick: boolean, t: number, defaultNick = '') {
     const spec: CarSpec = CARS[carIdx];
     const W = this.w;
     const d = T();
     this.logo(d.carSelect, W / 2, 14, 30);
-    this.panel(16, 40, 54, 18, 0.6);
-    this.text('◀ ESC', 22, 43, 11, '#cfe0ff', 'left', false);
-    this.hit(10, 34, 70, 30, 'back');
+    // back button top-right (the radio head unit owns the top-left corner)
+    this.panel(W - 70, 44, 56, 20, 0.7);
+    this.text('◀ ESC', W - 64, 48, 11, '#cfe0ff', 'left', false);
+    this.hit(W - 76, 38, 68, 32, 'back');
     // left panel: stats (portrait: both panels stacked under the car)
     const narrow = W < 470;
-    const px = narrow ? Math.round(W / 2 - 105) : 16, py = narrow ? Math.max(64, this.h - 560) : 64;
+    // portrait: info on top, options at the bottom, the car stays visible in between
+    const px = narrow ? Math.round(W / 2 - 105) : 16, py = 72;
     this.panel(px, py, 210, 236);
     this.text(localName(spec.name), px + 10, py + 8, 18, '#ffd23a');
     this.text(`${localName(spec.origin)}  ${spec.drive}`, px + 10, py + 30, 11, '#9cf');
@@ -272,7 +274,7 @@ export class Hud {
     this.text(`${carIdx + 1} / ${CARS.length}`, px + 10, py + 214, 10, '#789');
 
     // right panel: options
-    const ox = narrow ? px : W - 226, oy = narrow ? py + 244 : 64;
+    const ox = narrow ? px : W - 226, oy = narrow ? this.h - 262 : 64;
     this.panel(ox, oy, 210, 252);
     const rows = d.rows;
     rows.forEach((r, i) => {
@@ -289,7 +291,7 @@ export class Hud {
       let val = '';
       if (i === 0) val = localName(spec.name);
       if (i === 2) val = `${laps}`;
-      if (i === 3) val = editingNick ? `${nick}${Math.floor(t * 3) % 2 ? '_' : ' '}` : nick;
+      if (i === 3) val = editingNick ? `${nick}${Math.floor(t * 3) % 2 ? '_' : ' '}` : nick || localName(defaultNick);
       if (i === 4) val = lang().name;
       if (i === 5) val = sel ? `> ${d.go} <` : '';
       if (i === 1) {

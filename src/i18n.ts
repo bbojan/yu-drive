@@ -26,7 +26,7 @@ type Dict = {
   typeName: string; editHint: string; stats: [string, string, string, string, string]; gears: string;
   pos: string; lap: string; time: string; best: string; wet: string; wrongWay: string; finish: string; finalLap: string;
   goMsg: string; cams: [string, string, string]; pause: string; resume: string; restart: string; interlace: string;
-  scanlines: string; sound: string; on: string; off: string; quit: string; results: string; again: string; loading: string;
+  scanlines: string; sound: string; music: string; sfx: string; on: string; off: string; quit: string; results: string; again: string; loading: string;
   live: string; radioOff: string; tuning: string; noSignal: string; pressKey: string;
   blurbs: Record<string, string>;
 };
@@ -39,7 +39,7 @@ const mk: Dict = {
   typeName: 'ВНЕСИ ИМЕ, ENTER ЗА ОК', editHint: 'ENTER на ПРЕКАР за промена', stats: ['МОЌНОСТ', 'KW/КГ', 'ДРЖЕЊЕ', 'МАКС БРЗ', 'НАКЛОН'], gears: 'брзини',
   pos: 'ПОЗ', lap: 'КРУГ', time: 'ВРЕМЕ', best: 'НАЈ', wet: 'ВЛАЖНО', wrongWay: 'ПОГРЕШЕН ПРАВЕЦ', finish: 'ЦЕЛ', finalLap: 'ПОСЛЕДЕН КРУГ',
   goMsg: 'КРЕНИ!', cams: ['БЛИСКА', 'ДАЛЕЧНА', 'БРАНИК'], pause: 'ПАУЗА', resume: 'ПРОДОЛЖИ', restart: 'РЕСТАРТ', interlace: 'ИНТЕРЛЕЈС',
-  scanlines: 'СКЕН ЛИНИИ', sound: 'ЗВУК', on: 'ВКЛ', off: 'ИСКЛ', quit: 'ИЗЛЕЗ ВО МЕНИ', results: 'РЕЗУЛТАТИ',
+  scanlines: 'СКЕН ЛИНИИ', sound: 'ЗВУК', music: 'МУЗИКА', sfx: 'ЕФЕКТИ', on: 'ВКЛ', off: 'ИСКЛ', quit: 'ИЗЛЕЗ ВО МЕНИ', results: 'РЕЗУЛТАТИ',
   again: 'ENTER / (A) : ПОВТОРНО     ESC / (B) : МЕНИ', loading: 'СЕ ГРАДИ ВОДНО...',
   live: 'ВО ЖИВО', radioOff: 'ИСКЛ', tuning: 'БАРА...', noSignal: 'НЕМА СИГНАЛ', pressKey: 'ПРИТИСНИ КОПЧЕ',
   blurbs: {
@@ -62,7 +62,7 @@ const srl: Dict = {
   typeName: 'UNESI IME, ENTER ZA OK', editHint: 'ENTER na NADIMAK za izmenu', stats: ['SNAGA', 'SNAGA/KG', 'PRIANJANJE', 'MAKS BRZ', 'NAGIB'], gears: 'brzina',
   pos: 'POZ', lap: 'KRUG', time: 'VREME', best: 'NAJ', wet: 'MOKRO', wrongWay: 'POGREŠAN SMER', finish: 'CILJ', finalLap: 'POSLEDNJI KRUG',
   goMsg: 'KRENI!', cams: ['BLIZU', 'DALEKO', 'BRANIK'], pause: 'PAUZA', resume: 'NASTAVI', restart: 'PONOVO', interlace: 'PREPLITANJE',
-  scanlines: 'SKEN LINIJE', sound: 'ZVUK', on: 'UKLJ', off: 'ISKLJ', quit: 'IZLAZ U MENI', results: 'REZULTATI',
+  scanlines: 'SKEN LINIJE', sound: 'ZVUK', music: 'MUZIKA', sfx: 'EFEKTI', on: 'UKLJ', off: 'ISKLJ', quit: 'IZLAZ U MENI', results: 'REZULTATI',
   again: 'ENTER / (A) : PONOVO     ESC / (B) : MENI', loading: 'GRADI SE VODNO...',
   live: 'UŽIVO', radioOff: 'ISKLJ', tuning: 'TRAŽI...', noSignal: 'NEMA SIGNALA', pressKey: 'PRITISNI TASTER',
   blurbs: {
@@ -86,7 +86,7 @@ const sr: Dict = {
   typeName: 'УНЕСИ ИМЕ, ENTER ЗА ОК', editHint: 'ENTER на НАДИМАК за измену', stats: ['СНАГА', 'СНАГА/КГ', 'ПРИАЊАЊЕ', 'МАКС БРЗ', 'НАГИБ'], gears: 'брзина',
   pos: 'ПОЗ', lap: 'КРУГ', time: 'ВРЕМЕ', best: 'НАЈ', wet: 'МОКРО', wrongWay: 'ПОГРЕШАН СМЕР', finish: 'ЦИЉ', finalLap: 'ПОСЛЕДЊИ КРУГ',
   goMsg: 'КРЕНИ!', cams: ['БЛИЗУ', 'ДАЛЕКО', 'БРАНИК'], pause: 'ПАУЗА', resume: 'НАСТАВИ', restart: 'ПОНОВО', interlace: 'ПРЕПЛИТАЊЕ',
-  scanlines: 'СКЕН ЛИНИЈЕ', sound: 'ЗВУК', on: 'УКЉ', off: 'ИСКЉ', quit: 'ИЗЛАЗ У МЕНИ', results: 'РЕЗУЛТАТИ',
+  scanlines: 'СКЕН ЛИНИЈЕ', sound: 'ЗВУК', music: 'МУЗИКА', sfx: 'ЕФЕКТИ', on: 'УКЉ', off: 'ИСКЉ', quit: 'ИЗЛАЗ У МЕНИ', results: 'РЕЗУЛТАТИ',
   again: 'ENTER / (A) : ПОНОВО     ESC / (B) : МЕНИ', loading: 'ГРАДИ СЕ ВОДНО...',
   live: 'УЖИВО', radioOff: 'ИСКЉ', tuning: 'ТРАЖИ...', noSignal: 'НЕМА СИГНАЛА', pressKey: 'ПРИТИСНИ ТАСТЕР',
   blurbs: Object.fromEntries(Object.entries(srl.blurbs).map(([k, v]) => [k, toCyr(v, 'sr')])),
@@ -95,6 +95,7 @@ const sr: Dict = {
 const hr: Dict = {
   ...srl,
   place: 'SKOPJE, MAKEDONIJA', credit: 'igru je napravio',
+  music: 'GLAZBA',
   keys: 'STRELICE/WASD vožnja  SPACE ručna  SHIFT turbo  C kamera  R reset  ESC pauza  M radio  N postaja  L jezik',
   pad: 'PAD: palica volan  RT gas  LT kočnica  A ručna  B turbo  Y kamera  LB postaja',
   carSelect: 'ODABIR AUTOMOBILA', rows: ['AUTOMOBIL', 'BOJA', 'KRUGOVI', 'NADIMAK', 'JEZIK', 'KRENI U UTRKU'],
@@ -137,7 +138,7 @@ const sl: Dict = {
   typeName: 'VPIŠI IME, ENTER ZA OK', editHint: 'ENTER na VZDEVEK za urejanje', stats: ['MOČ', 'MOČ/KG', 'OPRIJEM', 'MAKS HIT', 'NAGIB'], gears: 'prestav',
   pos: 'POZ', lap: 'KROG', time: 'ČAS', best: 'NAJ', wet: 'MOKRO', wrongWay: 'NAPAČNA SMER', finish: 'CILJ', finalLap: 'ZADNJI KROG',
   goMsg: 'GREMO!', cams: ['BLIZU', 'DALEČ', 'ODBIJAČ'], pause: 'PREMOR', resume: 'NADALJUJ', restart: 'ZNOVA', interlace: 'PREPLETANJE',
-  scanlines: 'ČRTE', sound: 'ZVOK', on: 'VKLOP', off: 'IZKLOP', quit: 'IZHOD V MENI', results: 'REZULTATI',
+  scanlines: 'ČRTE', sound: 'ZVOK', music: 'GLASBA', sfx: 'EFEKTI', on: 'VKLOP', off: 'IZKLOP', quit: 'IZHOD V MENI', results: 'REZULTATI',
   again: 'ENTER / (A) : ZNOVA     ESC / (B) : MENI', loading: 'GRADIM VODNO...',
   live: 'V ŽIVO', radioOff: 'IZKLOP', tuning: 'IŠČEM...', noSignal: 'NI SIGNALA', pressKey: 'PRITISNI TIPKO',
   blurbs: {
@@ -160,7 +161,7 @@ const it: Dict = {
   typeName: 'SCRIVI IL NOME, INVIO = OK', editHint: 'INVIO su SOPRANNOME per cambiare', stats: ['POTENZA', 'POT/PESO', 'ADERENZA', 'VEL MAX', 'ROLLIO'], gears: 'marce',
   pos: 'POS', lap: 'GIRO', time: 'TEMPO', best: 'MIGL', wet: 'BAGNATO', wrongWay: 'CONTROMANO', finish: 'TRAGUARDO', finalLap: 'ULTIMO GIRO',
   goMsg: 'VIA!', cams: ['VICINA', 'LONTANA', 'PARAURTI'], pause: 'PAUSA', resume: 'RIPRENDI', restart: 'RICOMINCIA', interlace: 'INTERLACCIO',
-  scanlines: 'SCANLINE', sound: 'AUDIO', on: 'SÌ', off: 'NO', quit: 'ESCI AL MENU', results: 'RISULTATI',
+  scanlines: 'SCANLINE', sound: 'AUDIO', music: 'MUSICA', sfx: 'EFFETTI', on: 'SÌ', off: 'NO', quit: 'ESCI AL MENU', results: 'RISULTATI',
   again: 'INVIO / (A) : ANCORA     ESC / (B) : MENU', loading: 'COSTRUENDO VODNO...',
   live: 'IN DIRETTA', radioOff: 'SPENTA', tuning: 'SINTONIA...', noSignal: 'NESSUN SEGNALE', pressKey: 'PREMI UN TASTO',
   blurbs: {
@@ -183,7 +184,7 @@ const en: Dict = {
   typeName: 'TYPE NAME, ENTER TO OK', editHint: 'ENTER on NICKNAME to edit', stats: ['POWER', 'PWR/WT', 'GRIP', 'TOP SPD', 'ROLL'], gears: 'gears',
   pos: 'POS', lap: 'LAP', time: 'TIME', best: 'BEST', wet: 'WET', wrongWay: 'WRONG WAY', finish: 'FINISH', finalLap: 'FINAL LAP',
   goMsg: 'GO!', cams: ['CHASE', 'FAR CHASE', 'BUMPER'], pause: 'PAUSE', resume: 'RESUME', restart: 'RESTART', interlace: 'INTERLACE',
-  scanlines: 'SCANLINES', sound: 'SOUND', on: 'ON', off: 'OFF', quit: 'QUIT TO MENU', results: 'RESULTS',
+  scanlines: 'SCANLINES', sound: 'SOUND', music: 'MUSIC', sfx: 'SFX', on: 'ON', off: 'OFF', quit: 'QUIT TO MENU', results: 'RESULTS',
   again: 'ENTER / (A) : RACE AGAIN     ESC / (B) : MENU', loading: 'BUILDING VODNO...',
   live: 'LIVE', radioOff: 'OFF', tuning: 'TUNING...', noSignal: 'NO SIGNAL', pressKey: 'PRESS ANY KEY',
   blurbs: {

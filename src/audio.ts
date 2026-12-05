@@ -21,7 +21,7 @@ export class Audio {
     const ctx = new AudioContext();
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = 0.55;
+    this.master.gain.value = 0.55 * this.sfx;
     const comp = ctx.createDynamicsCompressor();
     this.master.connect(comp).connect(ctx.destination);
 
@@ -99,9 +99,22 @@ export class Audio {
     this.wind = noise('lowpass', 400, 0.5);
   }
 
+  /** Sound-effects volume 0..1 (engines, skids, impacts). Below the music by default. */
+  sfx = Number(localStorage.getItem('yudrive.sfx') ?? 0.45);
+
+  private applyGain() {
+    if (this.master) this.master.gain.value = this.muted ? 0 : 0.55 * this.sfx;
+  }
+
   setMuted(m: boolean) {
     this.muted = m;
-    if (this.master) this.master.gain.value = m ? 0 : 0.55;
+    this.applyGain();
+  }
+
+  setSfx(v: number) {
+    this.sfx = Math.max(0, Math.min(1, v));
+    try { localStorage.setItem('yudrive.sfx', String(this.sfx)); } catch { /* private mode */ }
+    this.applyGain();
   }
 
   /** rpm, throttle 0..1, cylinders => firing frequency. */

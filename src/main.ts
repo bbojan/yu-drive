@@ -84,7 +84,7 @@ class Game {
   carIdx = 0;
   colorIdx = 0;
   selRow = 0;
-  nickname = 'Bojan';
+  nickname = ''; // empty = the chosen country's default name (see playerName)
   editingNick = false;
   paused = false;
   pauseSel = 0;
@@ -268,7 +268,7 @@ class Game {
       this.racers.push(rc);
     });
     const pspec = CARS[this.carIdx];
-    this.player = this.makeRacer(pspec, pspec.colors[this.colorIdx % pspec.colors.length], this.nickname || 'Bojan', true);
+    this.player = this.makeRacer(pspec, pspec.colors[this.colorIdx % pspec.colors.length], this.playerName, true);
     if (this.autopilot) this.player.ai = new AIDriver(0.95, 0.5);
     this.racers.push(this.player); // player starts at the back of the grid
     this.gridRacers();
@@ -375,9 +375,14 @@ class Game {
     if (!this.editingNick) return;
     this.editingNick = false;
     this.input.typing = false;
-    this.nickname = this.nickname.trim() || 'Bojan';
+    this.nickname = this.nickname.trim();
     this.nickInput.blur();
     this.refreshPlayerCar();
+  }
+
+  /** Typed nickname, or the default name of the language's country (MK = GOCE, RS = DRAGAN, ...). */
+  get playerName() {
+    return this.nickname.trim() || (AI_DRIVERS.find(([p]) => p === lang().plate)?.[1] ?? 'GOCE');
   }
 
   private onTap(id: string) {
@@ -406,7 +411,7 @@ class Game {
   private refreshPlayerCar() {
     const idx = this.racers.indexOf(this.player);
     const spec = CARS[this.carIdx];
-    const fresh = this.makeRacer(spec, spec.colors[this.colorIdx % spec.colors.length], this.nickname, true);
+    const fresh = this.makeRacer(spec, spec.colors[this.colorIdx % spec.colors.length], this.playerName, true);
     this.destroyRacer(this.player);
     this.player = fresh;
     this.racers[idx] = fresh;
@@ -448,7 +453,7 @@ class Game {
     this.r.camera.setPosition(p.x + Math.sin(ang) * dist, p.y + 1.6, p.z + Math.cos(ang) * dist);
     this.r.camera.lookAt(p.x, p.y + 0.7, p.z);
     this.r.fov = 50;
-    this.hud.select(this.carIdx, this.colorIdx, this.selRow, this.laps, this.nickname, this.editingNick, this.time);
+    this.hud.select(this.carIdx, this.colorIdx, this.selRow, this.laps, this.nickname, this.editingNick, this.time, this.playerName);
   }
 
   private updateCountdown(actions: MenuAction[], dt: number) {
@@ -538,11 +543,19 @@ class Game {
 
   private updatePause(actions: MenuAction[]) {
     const d = T(), oo = (b: boolean) => (b ? d.on : d.off);
-    const opts = [d.resume, d.restart, `${d.interlace}: ${oo(!!this.r.interlace)}`, `${d.scanlines}: ${oo(!!this.r.scanlines)}`, `${d.sound}: ${oo(!this.audio.muted)}`, d.quit];
+    const lvl = (v: number) => `< ${Math.round(v * 10)} >`;
+    const opts = [d.resume, d.restart, `${d.interlace}: ${oo(!!this.r.interlace)}`, `${d.scanlines}: ${oo(!!this.r.scanlines)}`, `${d.sound}: ${oo(!this.audio.muted)}`,
+      `${d.music}: ${lvl(this.radio.volume)}`, `${d.sfx}: ${lvl(this.audio.sfx)}`, d.quit];
+    const step = (k: number, dir: number) => {
+      const v = (lv: number) => (Math.round(lv * 10) + dir + 11) % 11 / 10;
+      if (k === 5) this.radio.setVolume(v(this.radio.volume));
+      if (k === 6) { this.audio.setSfx(v(this.audio.sfx)); this.audio.blip(); }
+    };
     for (const a of actions) {
       if (a === 'up') this.pauseSel = (this.pauseSel + opts.length - 1) % opts.length;
       if (a === 'down') this.pauseSel = (this.pauseSel + 1) % opts.length;
       if (a === 'pause' || a === 'back') { this.paused = false; return; }
+      if ((a === 'left' || a === 'right') && (this.pauseSel === 5 || this.pauseSel === 6)) step(this.pauseSel, a === 'left' ? -1 : 1);
       if (a === 'confirm') {
         this.audio.blip();
         switch (this.pauseSel) {
@@ -551,7 +564,8 @@ class Game {
           case 2: this.r.interlace = this.r.interlace ? 0 : 0.55; break;
           case 3: this.r.scanlines = this.r.scanlines ? 0 : 0.5; break;
           case 4: this.audio.setMuted(!this.audio.muted); break;
-          case 5: this.paused = false; this.setState('select'); this.buildRacers(); return;
+          case 5: case 6: step(this.pauseSel, 1); break;
+          case 7: this.paused = false; this.setState('select'); this.buildRacers(); return;
         }
       }
     }
