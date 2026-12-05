@@ -122,7 +122,8 @@ export class Input {
     if (t.active && (t.steer || t.throttle || t.brake || t.handbrake || t.turbo)) {
       this.lastDevice = 'touch';
       steer = Math.sign(t.steer) * Math.pow(Math.abs(t.steer), 1.3);
-      throttle = Math.max(throttle, t.throttle);
+      // holding TURBO on touch also floors the gas, so one thumb is enough
+      throttle = Math.max(throttle, t.throttle, t.turbo ? 1 : 0);
       brake = Math.max(brake, t.brake);
       handbrake = handbrake || t.handbrake;
       turbo = turbo || t.turbo;

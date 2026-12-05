@@ -67,7 +67,7 @@ The radio streams are HTTPS, so they play on the Pages site too.
 | Gas          | ↑ / W             | RT             | Right circular stick up       |
 | Brake / rev. | ↓ / S             | LT / X         | Right circular stick down     |
 | Handbrake    | Space             | A / RB         | HB button                     |
-| Turbo        | Shift             | B              | TURBO button                  |
+| Turbo        | Shift             | B              | TURBO button (also full gas)  |
 | Camera       | C                 | Y              | CAM button                    |
 | Reset car    | R                 | Select         | –                             |
 | Pause        | Esc / P           | Start          | II button                     |
