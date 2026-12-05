@@ -65,13 +65,13 @@ export function buildScenery(w: World, add: AddFn, tex: Textures, layers: WorldL
    * night) and a flat, gable or hip roof. Ridge runs along the width axis.
    */
   const building = (cx: number, cz: number, ang: number, W: number, D: number, H: number, wall: Col, roof: Col,
-    kind: 'flat' | 'gable' | 'hip', pitch: number, opts: { lit?: boolean; y0?: number; mb?: 'walls' | 'stone' | 'plain' } = {}) => {
+    kind: 'flat' | 'gable' | 'hip', pitch: number, opts: { lit?: boolean; y0?: number; mb?: 'walls' | 'stone' | 'plain'; chunk?: Chunk } = {}) => {
     const ax = Math.cos(ang), az = Math.sin(ang), bx = -az, bz = ax;
     const P = (u: number, v: number, y: number): P3 => [cx + ax * u + bx * v, y, cz + az * u + bz * v];
     let gmin = Infinity;
     for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) gmin = Math.min(gmin, ground(cx + ax * u * W / 2 + bx * v * D / 2, cz + az * u * W / 2 + bz * v * D / 2));
     const yb = opts.y0 ?? gmin - 1.2, yt = (opts.y0 ?? gmin) + H;
-    const c = get(cx, cz);
+    const c = opts.chunk ?? get(cx, cz);
     const mb = c[opts.mb ?? 'walls'];
     const hw = W / 2, hd = D / 2;
     const faces: [number, number, number, number, number][] = [
@@ -133,7 +133,9 @@ export function buildScenery(w: World, add: AddFn, tex: Textures, layers: WorldL
     for (const u of [-0.5, 0, 0.5])
       for (const v of [-0.5, 0, 0.5]) {
         const x = cx + ax * u * W + bx * v * D, z = cz + az * u * W + bz * v * D;
-        if (w.roadDistance(x, z).d < clear || w.isTaken(x, z)) return false;
+        const rd = w.roadDistance(x, z);
+        if (rd.d < clear || w.isTaken(x, z)) return false;
+        if (st.clearing && rd.i >= 0 && st.clearing(x, z, tr.samples[rd.i].x, tr.samples[rd.i].z)) return false;
         const g = ground(x, z);
         if (st.waterY !== undefined && g < st.waterY + 0.4) return false;
         lo = Math.min(lo, g); hi = Math.max(hi, g);
@@ -205,6 +207,7 @@ export function buildScenery(w: World, add: AddFn, tex: Textures, layers: WorldL
 
   // -------------------------------------------------------------- landmarks
   const tr = w.track;
+  if (st.id === 'vodno') vodno();
   if (st.id === 'beograd') beograd();
   if (st.id === 'zagreb') zagreb();
   if (st.id === 'mostar') mostar();
@@ -310,6 +313,32 @@ export function buildScenery(w: World, add: AddFn, tex: Textures, layers: WorldL
     add(water, M.waterMaterial(tex.puddle), layers.world, 'water', false);
   }
 
+  // ------------------------------------------- corner chevrons (open roads)
+  if (sc.style !== 'city' && sc.style !== 'old') {
+    const chev = new MeshBuilder();
+    let last = -99;
+    for (let i = 0; i < tr.count; i++) {
+      const s = tr.samples[i];
+      if (Math.abs(s.k) < 1 / 70 || i - last < 5) continue;
+      last = i;
+      const side = s.k > 0 ? -1 : 1; // outside of the bend
+      const lat = side * (WALL + 0.9);
+      const x = s.x + s.rx * lat, z = s.z + s.rz * lat;
+      if (w.roadDistance(x, z).d < WALL) continue;
+      const y = ground(x, z);
+      const pw = 2.4, ph = 1.0, y0 = Math.max(y, s.y) + 1.0;
+      // board faces drivers approaching the bend; arrows point into it
+      const sa = tr.at(i - 14);
+      const ex = sa.rx * pw / 2, ez = sa.rz * pw / 2;
+      const u0 = s.k > 0 ? 0 : 1, u1 = 1 - u0;
+      const g = w.glow(x, z) * 0.5;
+      const cc = [0.55 + g, 0.55 + g, 0.55 + g];
+      quad(chev, [[x - ex, y0, z - ez], [x + ex, y0, z + ez], [x + ex, y0 + ph, z + ez], [x - ex, y0 + ph, z - ez]], [[u0, 1], [u1, 1], [u1, 0], [u0, 0]], [cc, cc, cc, cc]);
+      for (const o of [-0.8, 0.8]) get(x, z).plain.box(x + ex * o * 0.8, (y + y0) / 2, z + ez * o * 0.8, 0.1, y0 - y + 0.3, 0.1, [0.4, 0.4, 0.42]);
+    }
+    add(chev, M.worldMaterial(tex.chevron, 0, true), layers.world, 'chevrons');
+  }
+
   const facade = M.worldMaterial(tex.facade, 0, true);
   const roofMat = M.worldMaterial(tex.roof, 0, true);
   const litMat = M.worldMaterial(tex.windows, 0.5, true, 1);
@@ -325,6 +354,155 @@ export function buildScenery(w: World, add: AddFn, tex: Textures, layers: WorldL
   if (glows.vertexCount) add(glows, M.glowMaterial(), layers.world, 'halos', false);
 
   // ======================================================== per-stage pieces
+  function vodno() {
+    const far: Chunk = { walls: new MeshBuilder(), roofs: new MeshBuilder(), lit: new MeshBuilder(), stone: new MeshBuilder(), plain: new MeshBuilder() };
+    chunks.set('far', far);
+    const VY = -152;
+    const riverZ = (x: number) => -1650 + Math.sin(x * 0.0015) * 120;
+    // Skopje on the valley floor: socialist slabs in the centre, red-roofed
+    // houses towards the edges
+    for (let k = 0; k < 2200; k++) {
+      // denser towards the centre on both banks of the Vardar
+      const x = (R() - 0.5) * (R() < 0.6 ? 3000 : 5600), z = -1150 - (R() < 0.6 ? 300 + R() * 900 : R() * 2000);
+      if (Math.abs(z - riverZ(x)) < 60) continue;
+      if (Math.hypot(x + 120, z + 1790) < 110) continue; // Kale
+      const centre = Math.exp(-((x - 100) ** 2) / (1400 * 1400)) * Math.exp(-((z + 1700) ** 2) / (700 * 700));
+      const slab = R() < 0.15 + centre * 0.55;
+      const ang = Math.floor(R() * 4) * (Math.PI / 2) + (R() - 0.5) * 0.3;
+      if (slab) building(x, z, ang, 24 + R() * 46, 12 + R() * 6, 18 + R() * 40 * (0.4 + centre), pick(STYLES.city.walls), [0.42, 0.42, 0.44], 'flat', 0, { y0: VY, chunk: far });
+      else building(x, z, ang, 9 + R() * 8, 8 + R() * 4, 6 + R() * 5, pick(STYLES.old.walls), pick(STYLES.old.roof), 'gable', 0.45, { y0: VY, chunk: far });
+    }
+    // the Vardar, reflecting the sky
+    const river = new MeshBuilder();
+    for (let i = 0; i <= 90; i++) {
+      const x = -2900 + i * 65, z = riverZ(x);
+      river.v(x, VY + 0.6, z - 32, 0, 1, 0, 0, 0, 0.22, 0.32, 0.3, 0);
+      river.v(x, VY + 0.6, z + 32, 0, 1, 0, 0, 0, 0.22, 0.32, 0.3, 0);
+      if (i > 0) river.quad((i - 1) * 2, (i - 1) * 2 + 1, i * 2 + 1, i * 2);
+    }
+    add(river, M.waterMaterial(tex.puddle), layers.world, 'vardar', false);
+    // the Stone Bridge
+    const sbx = -60, sbz = riverZ(sbx);
+    obox(far.stone, sbx, sbz, Math.PI / 2, 92, 7, VY + 4, VY + 6, [0.82, 0.78, 0.7]);
+    for (let p = -2; p <= 2; p++) obox(far.stone, sbx, sbz + p * 16, 0, 9, 5, VY - 1, VY + 4, [0.78, 0.74, 0.66]);
+    // Kale fortress on its low hill north of the river
+    const kx = -120, kz = -1790;
+    const kc = [0.84, 0.78, 0.66];
+    for (let k = 0; k < 12; k++) {
+      const a0 = (k / 12) * Math.PI * 2, a1 = ((k + 1) / 12) * Math.PI * 2;
+      const x0 = kx + Math.cos(a0) * 90, z0 = kz + Math.sin(a0) * 55, x1 = kx + Math.cos(a1) * 90, z1 = kz + Math.sin(a1) * 55;
+      obox(far.stone, (x0 + x1) / 2, (z0 + z1) / 2, Math.atan2(z1 - z0, x1 - x0), Math.hypot(x1 - x0, z1 - z0), 3, VY, VY + 14, kc);
+      obox(far.stone, x0, z0, a0, 9, 9, VY, VY + 20, kc);
+    }
+    obox(far.plain, kx, kz, 0, 170, 100, VY - 2, VY + 6, [0.5, 0.56, 0.36]);
+
+    // Millennium Cross on Krstovar: a 66 m steel lattice
+    const cx = 60, cz = 780, cy = baseHeight(cx, cz) - 2;
+    const steel = [0.86, 0.86, 0.9];
+    const lattice = (x0: number, z0: number, y0: number, sx: number, sy: number, sz: number) => {
+      // four corner members + ties every 5 m
+      const hx = sx / 2, hz = sz / 2, m = 0.7;
+      for (const [ox, oz] of [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]]) far.plain.box(x0 + ox, y0 + sy / 2, z0 + oz, m, sy, m, steel);
+      for (let y = 0; y <= sy; y += 5) {
+        far.plain.box(x0, y0 + y, z0 - hz, sx, 0.4, 0.4, steel);
+        far.plain.box(x0, y0 + y, z0 + hz, sx, 0.4, 0.4, steel);
+        far.plain.box(x0 - hx, y0 + y, z0, 0.4, 0.4, sz, steel);
+        far.plain.box(x0 + hx, y0 + y, z0, 0.4, 0.4, sz, steel);
+      }
+    };
+    lattice(cx, cz, cy, 6, 66, 6);
+    const arm = (sx: number) => {
+      const hx = sx / 2, m = 0.7;
+      for (const oy of [43, 49]) for (const oz of [-3, 3]) far.plain.box(cx, cy + oy, cz + oz, sx, m, m, steel);
+      for (let x = -hx; x <= hx; x += 5) {
+        far.plain.box(cx + x, cy + 46, cz - 3, 0.4, 6, 0.4, steel);
+        far.plain.box(cx + x, cy + 46, cz + 3, 0.4, 6, 0.4, steel);
+      }
+    };
+    arm(40);
+    building(cx, cz + 18, 0, 22, 12, 5, [0.92, 0.92, 0.9], [0.4, 0.4, 0.42], 'flat', 0, { y0: cy, mb: 'plain', chunk: far });
+
+    // Sredno Vodno mountain hut
+    const s1 = tr.at(Math.floor(tr.count * 0.03));
+    const hx = s1.x + s1.rx * (WALL + 24), hz = s1.z + s1.rz * (WALL + 24);
+    const hang = Math.atan2(s1.tz, s1.tx);
+    w.occupy(hx, hz, 12);
+    building(hx, hz, hang, 16, 10, 5, [0.86, 0.74, 0.56], [0.55, 0.26, 0.2], 'gable', 0.5, { mb: 'plain' });
+    const hy = ground(hx, hz);
+    obox(get(hx, hz).plain, hx - s1.rx * 8, hz - s1.rz * 8, hang, 14, 5, hy - 0.5, hy + 0.3, [0.5, 0.38, 0.26]); // terrace
+
+    // cable car from Sredno Vodno up to the cross
+    const A: [number, number] = [hx + s1.tx * 20, hz + s1.tz * 20], B: [number, number] = [cx - 14, cz - 30];
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    const dx = (B[0] - A[0]) / L, dz = (B[1] - A[1]) / L, px = -dz, pz = dx;
+    const nP = 6;
+    const pyl: P3[] = [];
+    for (let p = 0; p <= nP; p++) {
+      let x = A[0] + dx * (L * p) / nP, z = A[1] + dz * (L * p) / nP;
+      for (let k = 0; k < 20 && w.roadDistance(x, z).d < WALL + 5; k++) { x += px * 4; z += pz * 4; }
+      pyl.push([x, ground(x, z), z]);
+    }
+    // stations are low; the towers in between grow until the rope clears the slope
+    const top = pyl.map((p, i) => p[1] + (i === 0 || i === nP ? 9 : 22));
+    for (let pass = 0; pass < 4; pass++)
+      for (let p = 0; p < nP; p++) {
+        let need = 0;
+        for (let t = 0.1; t < 1; t += 0.1) {
+          const x = pyl[p][0] + (pyl[p + 1][0] - pyl[p][0]) * t, z = pyl[p][2] + (pyl[p + 1][2] - pyl[p][2]) * t;
+          need = Math.max(need, ground(x, z) + 10 - (top[p] + (top[p + 1] - top[p]) * t - 4 * Math.sin(t * Math.PI)));
+        }
+        if (need <= 0) continue;
+        const a = p > 0, b = p + 1 < nP;
+        if (a && b) { top[p] += need; top[p + 1] += need; } else if (a) top[p] += need * 2; else if (b) top[p + 1] += need * 2;
+      }
+    for (let i = 1; i < nP; i++) top[i] = Math.min(top[i], pyl[i][1] + 45);
+    const pc = [0.72, 0.72, 0.74];
+    const rope = get(cx, cz).plain;
+    pyl.forEach((p, i) => {
+      const end = i === 0 || i === nP;
+      if (end) building(p[0], p[2], Math.atan2(dz, dx), 14, 9, top[i] - p[1] - 1, [0.86, 0.84, 0.8], [0.42, 0.42, 0.44], 'flat', 0, { mb: 'plain' });
+      else prism(get(p[0], p[2]).plain, p[0], p[1], p[2], 1.6, 0.7, top[i] - p[1], 4, pc, Math.PI / 4);
+      obox(get(p[0], p[2]).plain, p[0], p[2], Math.atan2(pz, px), 8, 1, top[i] - 0.6, top[i] + 0.4, pc);
+      w.occupy(p[0], p[2], 4);
+    });
+    for (const off of [-3.5, 3.5]) {
+      for (let p = 0; p < nP; p++)
+        for (let k = 0; k < 8; k++) {
+          const t0 = k / 8, t1 = (k + 1) / 8;
+          const P = (t: number): P3 => [pyl[p][0] + (pyl[p + 1][0] - pyl[p][0]) * t + px * off, top[p] + (top[p + 1] - top[p]) * t - 4 * Math.sin(t * Math.PI), pyl[p][2] + (pyl[p + 1][2] - pyl[p][2]) * t + pz * off];
+          const a = P(t0), b = P(t1), c = [0.2, 0.2, 0.22];
+          quad(rope, [[a[0], a[1] - 0.08, a[2]], [b[0], b[1] - 0.08, b[2]], [b[0], b[1] + 0.08, b[2]], [a[0], a[1] + 0.08, a[2]]], [[0, 0], [1, 0], [1, 1], [0, 1]], [c, c, c, c]);
+        }
+    }
+    // red cabins, up on one rope and down on the other
+    for (let k = 0; k < 8; k++) {
+      const p = Math.floor(R() * nP), t = 0.2 + R() * 0.6, off = k % 2 ? 3.5 : -3.5;
+      const x = pyl[p][0] + (pyl[p + 1][0] - pyl[p][0]) * t + px * off, z = pyl[p][2] + (pyl[p + 1][2] - pyl[p][2]) * t + pz * off;
+      const y = top[p] + (top[p + 1] - top[p]) * t - 4 * Math.sin(t * Math.PI);
+      const cab = get(x, z).plain;
+      cab.box(x, y - 1.5, z, 0.12, 3, 0.12, [0.3, 0.3, 0.3]);
+      obox(cab, x, z, Math.atan2(dz, dx), 2.2, 2, y - 5.2, y - 3, [0.86, 0.14, 0.12]);
+      obox(cab, x, z, Math.atan2(dz, dx), 2.3, 2.1, y - 4.3, y - 3.6, [0.2, 0.24, 0.3]);
+    }
+
+    // wildflower meadow on the open ridge by the start
+    const meadow = new MeshBuilder();
+    for (let k = 0; k < 2600; k++) {
+      const x = -750 + R() * 1500, z = -520 + R() * 260;
+      const d = w.roadDistance(x, z).d;
+      if (d < WALL + 0.8 || d > WALL + 70 || w.isTaken(x, z)) continue;
+      const y = ground(x, z), sz = 0.7 + R() * 0.9, a = R() * Math.PI;
+      const flower = R() < 0.3;
+      const col = flower ? pick([[1.0, 0.9, 0.35], [1.0, 1.0, 1.0], [0.85, 0.5, 0.9], [1.0, 0.45, 0.35]]) : [0.75, 0.82, 0.45];
+      for (const r of [a, a + Math.PI / 2]) {
+        const ex = Math.cos(r) * sz / 2, ez = Math.sin(r) * sz / 2;
+        quad(meadow, [[x - ex, y - 0.05, z - ez], [x + ex, y - 0.05, z + ez], [x + ex, y + sz * 0.6, z + ez], [x - ex, y + sz * 0.6, z - ez]], [[0, 1], [1, 1], [1, 0], [0, 0]],
+          [scale(col, 0.32), scale(col, 0.32), scale(col, 0.5), scale(col, 0.5)]);
+      }
+    }
+    add(meadow, M.worldMaterial(tex.bush, 0.5, true), layers.world, 'meadow');
+  }
+
   function beograd() {
     // New Belgrade across the Sava: long socialist slabs, windows lit at night
     for (let k = 0; k < 170; k++) {

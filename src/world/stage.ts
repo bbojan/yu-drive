@@ -41,6 +41,8 @@ export interface Stage {
   flag: Flag;
   scenery: Scenery;
   snowLine?: number;         // terrain above this height is snow-capped
+  /** Keep this ground open (no trees / houses), given the nearest road point: views. */
+  clearing?: (x: number, z: number, sx: number, sz: number) => boolean;
   /** Latin name (Cyrillic via localName); optional overrides per language id. */
   name: string;
   names?: Record<string, string>;
@@ -94,9 +96,9 @@ const VODNO: Stage = {
   ],
   weather: 'rain', wet: [0.43, 0.97], rainAmount: 1, reflBoost: 1,
   light: {
-    sunDir: [0.72, 0.4, 0.32], sunColor: [1, 0.92, 0.78], tint: [1, 1, 1], wetTint: [0.72, 0.76, 0.82],
-    fog: [0.68, 0.74, 0.8], fogWet: [0.43, 0.46, 0.5], fogDist: 1700, fogDistWet: 230,
-    zenith: [0.22, 0.42, 0.78], horizon: [0.78, 0.82, 0.84], clouds: 0.55, sunAmount: 1, night: 0,
+    sunDir: [0.68, 0.36, 0.38], sunColor: [1.08, 0.93, 0.74], tint: [1.04, 1.0, 0.94], wetTint: [0.72, 0.76, 0.82],
+    fog: [0.72, 0.75, 0.78], fogWet: [0.43, 0.46, 0.5], fogDist: 1900, fogDistWet: 230,
+    zenith: [0.2, 0.4, 0.78], horizon: [0.84, 0.82, 0.78], clouds: 0.58, sunAmount: 1.05, night: 0,
   },
   height: vodnoHeight,
   shade: (x, z) => forestShade(x, z, smoothstep(-300, -380, z) * 0.7),
@@ -163,7 +165,9 @@ const ZAGREB: Stage = {
 // and the arched Old Bridge across the emerald river, then climbs the karst.
 const MOSTAR: Stage = {
   id: 'mostar', country: 'BOSNA I HERCEGOVINA', countries: { sl: 'BOSNA IN HERCEGOVINA', it: 'BOSNIA ED ERZEGOVINA', en: 'BOSNIA AND HERZEGOVINA' }, flag: 'BA',
-  scenery: { style: 'stone', houses: 0.45, lamps: 0, trees: 0.1, pine: 0.15, cypress: 0.45, canopy: false, shafts: true },
+  // nothing between the road and the Neretva, so the Old Bridge stays in view
+  clearing: (x, z, sx) => x < sx && x > -70 && z > -480 && z < 380,
+  scenery: { style: 'stone', houses: 0.3, lamps: 0, trees: 0.1, pine: 0.15, cypress: 0.45, canopy: false, shafts: true },
   name: 'MOSTAR', banner: 'MOSTAR', cond: ['sunrise'],
   control: [
     [70, 8, -520], [78, 7, -260], [82, 7, -20], [90, 9, 220], [150, 13, 420], [300, 20, 470], [420, 28, 330],
@@ -196,6 +200,8 @@ const MOSTAR: Stage = {
 export const BLED_A = 380, BLED_B = 270;
 const BLED: Stage = {
   id: 'bled', country: 'SLOVENIJA', countries: { it: 'SLOVENIA', en: 'SLOVENIA' }, flag: 'SI', snowLine: 260,
+  // the lake side of the road stays open
+  clearing: (x, z, sx, sz) => Math.hypot(x / BLED_A, z / BLED_B) < Math.hypot(sx / BLED_A, sz / BLED_B) && Math.hypot(x + 90, z - 40) > 38,
   scenery: { style: 'chalet', houses: 0.08, lamps: 0, trees: 0.7, pine: 0.85, cypress: 0, canopy: false, shafts: true },
   name: 'BLED', banner: 'BLED', cond: ['day', 'halfSnow'],
   control: Array.from({ length: 16 }, (_, i) => {

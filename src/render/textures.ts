@@ -67,6 +67,7 @@ export interface Textures {
   water: pc.Texture;
   roof: pc.Texture;
   windows: pc.Texture;
+  chevron: pc.Texture;
 }
 
 export function makeTextures(device: pc.GraphicsDevice): Textures {
@@ -321,6 +322,18 @@ export function makeTextures(device: pc.GraphicsDevice): Textures {
     ctx.putImageData(img, 0, 0);
   }, { mip: false });
 
+  // Corner warning board: white chevrons on red, pointing right (+u)
+  const chevron = paintTex(device, 'chevron', 32, 16, (ctx, w, h, img) => {
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const xx = (x + Math.abs(y - 7.5) * 0.9) % 11;
+        const white = xx > 2 && xx < 6.5;
+        const edge = y === 0 || y === h - 1;
+        px(img, x, y, edge ? 40 : white ? 245 : 210, edge ? 40 : white ? 245 : 30, edge ? 40 : white ? 245 : 30);
+      }
+    ctx.putImageData(img, 0, 0);
+  }, { mip: false });
+
   const clouds = paintTex(device, 'clouds', 128, 128, (ctx, w, h, img) => {
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
@@ -354,7 +367,7 @@ export function makeTextures(device: pc.GraphicsDevice): Textures {
     ctx.putImageData(img, 0, 0);
   });
 
-  return { asphalt, gravel, ground, rock, pine, needles, clump, canopy, bark, bush, rail, facade, white, banner, clouds, puddle, water, roof, windows };
+  return { asphalt, gravel, ground, rock, pine, needles, clump, canopy, bark, bush, rail, facade, white, banner, clouds, puddle, water, roof, windows, chevron };
 }
 
 /** Yugoslav-style licence plate: black plate, white characters, "XX - TEXT". */

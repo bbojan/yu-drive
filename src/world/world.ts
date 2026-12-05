@@ -127,8 +127,7 @@ export class World {
     this.buildTerrain(add, tex, layers);
     this.buildRoad(add, tex, layers);
     this.buildRails(add, tex, layers);
-    if (stage().id === 'vodno') this.buildLandmarks(add, tex, layers);
-    else buildScenery(this, add, tex, layers);
+    buildScenery(this, add, tex, layers);
     this.buildGantry(add, tex, layers);
     this.buildForest(add, tex, layers);
     if (stage().scenery.shafts) this.buildShafts(add, layers);
@@ -217,7 +216,7 @@ export class World {
         let y = inside ? this.heightAt(x, z) - 3 : baseHeight(x, z);
         const valley = st.id === 'vodno' && y < -140;
         const L = 0.34 + 0.18 * fbm(x * 0.002, z * 0.002, 2);
-        let c = valley ? [0.62, 0.6, 0.5] : st.farGround;
+        let c = valley ? [0.6, 0.58, 0.54] : st.farGround;
         if (st.snowLine) {
           const sc = smoothstep(st.snowLine - 40, st.snowLine + 40, y + fbm(x * 0.004, z * 0.004, 2) * 120);
           c = c.map((v, i) => lerp(v, [0.94, 0.96, 1.0][i] * 1.25, sc));
@@ -423,6 +422,7 @@ export class World {
         const px = x + (R() - 0.5) * SP * 0.9, pz = z + (R() - 0.5) * SP * 0.9;
         const rd = this.roadDistance(px, pz);
         if (rd.d < WALL + 2.5 || this.isTaken(px, pz)) continue;
+        if (st.clearing && rd.i >= 0 && st.clearing(px, pz, this.track.samples[rd.i].x, this.track.samples[rd.i].z)) continue;
         let density: number;
         if (vodno) {
           const open = smoothstep(-330, -420, pz); // ridge meadow
@@ -559,61 +559,6 @@ export class World {
       for (let k = 0; k < 3; k++) mb.v(pts[k][0], pts[k][1], pts[k][2], 0, 1, 0, (pts[k][0] + pts[k][2]) / 3, pts[k][1] / 3, L, L, L * 0.95, wet);
       mb.tri(base, base + 1, base + 2);
     }
-  }
-
-  // -------------------------------------------------------------- landmarks
-  private buildLandmarks(add: AddFn, tex: Textures, layers: WorldLayers) {
-    const R = rng(4242);
-    // Skopje: blocks on the valley floor, Vardar running east-west.
-    const city = new MeshBuilder();
-    const blockAt = (x: number, z: number, w: number, d: number, h: number, shade: number) => {
-      const y0 = -152, y1 = y0 + h;
-      const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
-      const vw = h / 20;
-      const c = [shade, shade * 0.98, shade * 0.95];
-      city.flatQuad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [[0, vw], [w / 20, vw], [w / 20, 0], [0, 0]], c);
-      city.flatQuad([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [[0, vw], [w / 20, vw], [w / 20, 0], [0, 0]], c.map((v) => v * 0.8));
-      city.flatQuad([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [[0, vw], [d / 20, vw], [d / 20, 0], [0, 0]], c.map((v) => v * 0.9));
-      city.flatQuad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [[0, vw], [d / 20, vw], [d / 20, 0], [0, 0]], c.map((v) => v * 0.7));
-      city.flatQuad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [[0, 0], [0.01, 0], [0.01, 0.01], [0, 0.01]], c.map((v) => v * 0.6));
-    };
-    for (let k = 0; k < 900; k++) {
-      const x = (R() - 0.5) * 5200;
-      const z = -1150 - R() * 1900;
-      if (Math.abs(z - (-1650 + Math.sin(x * 0.0015) * 120)) < 70) continue; // river
-      const centre = Math.exp(-((x - 200) ** 2) / (1500 * 1500));
-      const tall = R() < 0.18 + centre * 0.3;
-      blockAt(x, z, 20 + R() * 40, 14 + R() * 24, tall ? 30 + R() * 45 : 8 + R() * 14, 0.8 + R() * 0.4);
-    }
-    add(city, M.worldMaterial(tex.facade), layers.world, 'skopje', false);
-
-    const river = new MeshBuilder();
-    for (let i = 0; i <= 80; i++) {
-      const x = -2600 + i * 65, z = -1650 + Math.sin(x * 0.0015) * 120;
-      river.v(x, -151.5, z - 35, 0, 1, 0, x / 30, 0, 0.6, 0.65, 0.7, 0);
-      river.v(x, -151.5, z + 35, 0, 1, 0, x / 30, 2, 0.6, 0.65, 0.7, 0);
-      if (i > 0) river.quad((i - 1) * 2, (i - 1) * 2 + 1, i * 2 + 1, i * 2);
-    }
-    add(river, M.worldMaterial(tex.water), layers.world, 'vardar', false);
-
-    // Millennium Cross on the summit: a 66 m steel lattice cross.
-    const cross = new MeshBuilder();
-    const cx = 60, cz = 780, cy = baseHeight(cx, cz) - 2;
-    const c = [0.85, 0.85, 0.88];
-    cross.box(cx, cy + 33, cz, 6, 66, 6, c);
-    cross.box(cx, cy + 46, cz, 40, 6, 6, c);
-    cross.box(cx, cy + 4, cz, 14, 8, 14, [0.6, 0.6, 0.6]);
-    add(cross, M.worldMaterial(tex.rail, 0.5, true), layers.world, 'millenniumCross', false);
-
-    // a mountain hut (Sredno Vodno)
-    const tr = this.track;
-    const hut = new MeshBuilder();
-    const s1 = tr.at(Math.floor(tr.count * 0.03));
-    const hx = s1.x + s1.rx * (WALL + 22), hz = s1.z + s1.rz * (WALL + 22), hy = this.heightAt(hx, hz);
-    hut.box(hx, hy + 2, hz, 14, 4, 9, [0.75, 0.62, 0.45]);
-    hut.flatQuad([[hx - 7.5, hy + 4, hz + 5], [hx + 7.5, hy + 4, hz + 5], [hx + 7.5, hy + 7, hz], [hx - 7.5, hy + 7, hz]], [[0, 0], [1, 0], [1, 1], [0, 1]], [0.55, 0.25, 0.2]);
-    hut.flatQuad([[hx + 7.5, hy + 4, hz - 5], [hx - 7.5, hy + 4, hz - 5], [hx - 7.5, hy + 7, hz], [hx + 7.5, hy + 7, hz]], [[0, 0], [1, 0], [1, 1], [0, 1]], [0.45, 0.2, 0.16]);
-    add(hut, M.worldMaterial(tex.white), layers.world, 'hut');
   }
 
   // ------------------------------------------------------------------ gantry
