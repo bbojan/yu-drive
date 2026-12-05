@@ -695,11 +695,27 @@ export class Hud {
     if (Math.floor(t * 2) % 2 === 0) this.text(T().again, W / 2, this.h - 40, 12, '#fff', 'center');
   }
 
-  loading(msg: string) {
+  /** Loading screen: stage being built, the step in progress and how far along it is. */
+  loading(step: string, frac: number) {
     this.clear();
-    this.ctx.fillStyle = '#000';
-    this.ctx.fillRect(0, 0, this.w, this.h);
-    this.yuLogo(this.w / 2, this.h / 2 - 110, 0.8);
-    this.text(msg, this.w / 2, this.h / 2 + 10, 12, '#9cf', 'center');
+    const c = this.ctx, W = this.w, H = this.h;
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, W, H);
+    this.yuLogo(W / 2, H / 2 - 120, 0.8);
+    const st = stage();
+    const head = `${TS().loading}: ${stageName()}`;
+    c.font = 'bold 14px "Courier New", monospace';
+    const tw = c.measureText(head).width;
+    this.flag(st.flag, W / 2 - tw / 2 - 34, H / 2 + 2, 26, 16);
+    this.text(head, W / 2, H / 2 + 4, 14, '#ffd23a', 'center');
+    const bw = Math.min(300, W - 60), bx = W / 2 - bw / 2, by = H / 2 + 30;
+    c.fillStyle = '#1a2440';
+    c.fillRect(bx, by, bw, 12);
+    const segs = Math.round(clamp(frac, 0, 1) * (bw / 6));
+    for (let i = 0; i < segs; i++) {
+      c.fillStyle = i % 2 ? '#4fc3ff' : '#7fd6ff';
+      c.fillRect(bx + 1 + i * 6, by + 2, 5, 8);
+    }
+    this.text(`${step}...  ${Math.round(frac * 100)}%`, W / 2, by + 20, 11, '#9cf', 'center');
   }
 }

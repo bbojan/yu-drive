@@ -110,7 +110,8 @@ export class World {
     return { d: Math.abs((x - s.x) * s.rx + (z - s.z) * s.rz), i: r.i };
   }
 
-  build(app: pc.AppBase, tex: Textures, layers: WorldLayers) {
+  /** The world's root entity plus its build steps, run one per frame so the loading screen can show progress. */
+  build(app: pc.AppBase, tex: Textures, layers: WorldLayers): { root: pc.Entity; steps: BuildStep[] } {
     const root = new pc.Entity('world');
     this.device = app.graphicsDevice;
     app.root.addChild(root);
@@ -124,15 +125,17 @@ export class World {
       root.addChild(e);
     };
 
-    this.buildTerrain(add, tex, layers);
-    this.buildRoad(add, tex, layers);
-    this.buildRails(add, tex, layers);
-    buildScenery(this, add, tex, layers);
-    this.buildGantry(add, tex, layers);
-    this.buildForest(add, tex, layers);
-    if (stage().scenery.shafts) this.buildShafts(add, layers);
-    this.buildRain(add, layers);
-    return root;
+    const steps: BuildStep[] = [
+      ['terrain', 3, () => this.buildTerrain(add, tex, layers)],
+      ['road', 1, () => { this.buildRoad(add, tex, layers); this.buildRails(add, tex, layers); }],
+      ['town', 3, () => { buildScenery(this, add, tex, layers); this.buildGantry(add, tex, layers); }],
+      ['forest', 3, () => {
+        this.buildForest(add, tex, layers);
+        if (stage().scenery.shafts) this.buildShafts(add, layers);
+        this.buildRain(add, layers);
+      }],
+    ];
+    return { root, steps };
   }
 
   // ---------------------------------------------------------------- terrain
@@ -624,4 +627,7 @@ export class World {
   }
 }
 
+/** [label key, relative cost, work] */
+export type BuildStep = [LoadKey, number, () => void];
+export type LoadKey = 'textures' | 'terrain' | 'road' | 'town' | 'forest' | 'cars';
 export type AddFn = (mb: MeshBuilder, mat: pc.Material, layer: pc.Layer, name: string, cull?: boolean) => void;

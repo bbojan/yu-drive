@@ -87,7 +87,7 @@ const forestShade = (x: number, z: number, open: number) => {
 const VODNO: Stage = {
   id: 'vodno', country: 'MAKEDONIJA', countries: { it: 'MACEDONIA', en: 'MACEDONIA' }, flag: 'MK',
   scenery: { style: 'none', houses: 0, lamps: 0, trees: 0.85, pine: 0.5, cypress: 0, canopy: true, shafts: true },
-  name: 'VODNO - SKOPJE', names: { mk: 'ВОДНО - СКОПЈЕ', sr: 'ВОДНО - СКОПЉЕ' }, banner: 'VODNO FOREST', cond: ['day', 'halfRain'],
+  name: 'SKOPJE - VODNO', names: { mk: 'СКОПЈЕ - ВОДНО', sr: 'СКОПЉЕ - ВОДНО' }, banner: 'VODNO FOREST', cond: ['day', 'halfRain'],
   control: [
     [-300, 10, -350], [-60, 11, -372], [180, 14, -352], [360, 20, -290], [455, 28, -170], [430, 36, -40], [380, 42, 60],
     [440, 50, 150], [530, 58, 240], [500, 64, 335], [400, 68, 365], [330, 68, 300], [300, 66, 200], [210, 65, 150],

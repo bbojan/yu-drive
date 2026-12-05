@@ -1,6 +1,6 @@
 import * as pc from 'playcanvas';
 import { Track, sunlightAt, HALF_WIDTH } from './world/track';
-import { World } from './world/world';
+import { World, BuildStep } from './world/world';
 import { STAGES, stage, stageIndex, setStage } from './world/stage';
 import { makeTextures, plateTexture, Textures } from './render/textures';
 import { Renderer } from './render/renderer';
@@ -14,7 +14,7 @@ import { Audio } from './audio';
 import { Hud, RaceRow } from './hud';
 import { clamp, lerp, rng } from './util';
 import { Radio } from './radio';
-import { T, lang, cycleLang, onLang, setLang } from './i18n';
+import { T, TS, lang, cycleLang, onLang, setLang } from './i18n';
 
 type State = 'loading' | 'title' | 'stage' | 'select' | 'countdown' | 'race' | 'results';
 // Rivals: plate code of another republic / city + a name from there. The one
@@ -106,6 +106,7 @@ class Game {
   debugNoHud = false;
   orbit: { i: number; a: number; d: number; h: number } | null = null;
   worldRoot: pc.Entity | null = null;
+  loadInfo = { step: '', frac: 0 };
   stagePick = stageIndex();
   private previews = new Map<number, Track>();
   /** Rain hiss level: full rain, a drizzle in Belgrade, near silence in snow. */
@@ -125,7 +126,7 @@ class Game {
     window.addEventListener('resize', () => this.app.resizeCanvas());
     this.world = new World(this.track);
     this.hud = new Hud(this.hudCanvas, this.track);
-    this.hud.loading(T().loading);
+    this.hud.loading(TS().load.textures, 0);
     this.hud.touchLayout = this.input.touch.enabled;
     // menus react to direct taps / clicks on their items
     window.addEventListener('pointerdown', (e) => {
@@ -157,14 +158,37 @@ class Game {
     setTimeout(() => this.init(), 30);
   }
 
-  private init() {
+  /**
+   * Run build steps one per frame and show each on the loading screen, with
+   * progress weighted by how long each step takes.
+   */
+  private async runSteps(steps: BuildStep[], draw: boolean) {
+    const total = steps.reduce((a, s) => a + s[1], 0);
+    let done = 0;
+    for (const [key, cost, fn] of steps) {
+      this.loadInfo = { step: TS().load[key], frac: done / total };
+      if (draw) this.hud.loading(this.loadInfo.step, this.loadInfo.frac);
+      // let the browser paint the loading screen before the heavy work
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+      fn();
+      done += cost;
+    }
+    this.loadInfo = { step: TS().load.cars, frac: 1 };
+    if (draw) this.hud.loading(this.loadInfo.step, 1);
+  }
+
+  private async init() {
     const app = this.app;
-    this.tex = makeTextures(app.graphicsDevice);
-    this.r = new Renderer(app);
-    this.worldRoot = this.world.build(app, this.tex, this.r.layers);
-    this.particles = new Particles(app, this.r.layers.fx);
-    this.buildSky();
-    this.buildRacers();
+    let world!: { root: pc.Entity; steps: BuildStep[] };
+    await this.runSteps([
+      ['textures', 1, () => { this.tex = makeTextures(app.graphicsDevice); this.r = new Renderer(app); world = this.world.build(app, this.tex, this.r.layers); }],
+    ], true);
+    await this.runSteps([...world.steps, ['cars', 1, () => {
+      this.particles = new Particles(app, this.r.layers.fx);
+      this.buildSky();
+      this.buildRacers();
+    }]], true);
+    this.worldRoot = world.root;
     app.on('update', (dt: number) => this.update(dt));
     app.start();
     this.setState('title');
@@ -333,7 +357,7 @@ class Game {
     switch (this.state) {
       case 'title': this.updateTitle(actions); break;
       case 'stage': this.updateStage(actions); break;
-      case 'loading': this.hud.loading(T().loading); break;
+      case 'loading': this.hud.loading(this.loadInfo.step, this.loadInfo.frac); break;
       case 'select': this.updateSelect(actions); break;
       case 'countdown': this.updateCountdown(actions, dt); break;
       case 'race': this.updateRace(actions, dt); break;
@@ -399,22 +423,21 @@ class Game {
   }
 
   /** Swap the whole world: track, scenery, minimap and the grid. */
-  private loadStage(i: number, next: State) {
+  private async loadStage(i: number, next: State) {
+    setStage(i);
+    this.loadInfo = { step: TS().load.terrain, frac: 0 };
     this.setState('loading');
-    this.hud.clear();
-    this.hud.loading(T().loading);
-    setTimeout(() => {
-      setStage(i);
-      this.worldRoot?.destroy();
-      this.previews.clear();
-      this.track = new Track();
-      this.world = new World(this.track);
-      this.worldRoot = this.world.build(this.app, this.tex, this.r.layers);
-      this.hud.setTrack(this.track);
-      this.r.rain = 0;
-      this.buildRacers();
-      this.setState(next);
-    }, 40);
+    this.worldRoot?.destroy();
+    this.worldRoot = null;
+    this.previews.clear();
+    this.track = new Track();
+    this.world = new World(this.track);
+    const { root, steps } = this.world.build(this.app, this.tex, this.r.layers);
+    this.worldRoot = root;
+    this.hud.setTrack(this.track);
+    this.r.rain = 0;
+    await this.runSteps([...steps, ['cars', 1, () => this.buildRacers()]], false);
+    this.setState(next);
   }
 
   private flyOver() {

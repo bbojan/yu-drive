@@ -245,21 +245,22 @@ export function localName(s: string) {
 
 // ------------------------------------------------------------ stage select
 export type Cond = 'night' | 'golden' | 'sunrise' | 'sunny' | 'day' | 'halfRain' | 'halfSnow';
-type StageDict = { title: string; lap: string; snow: string; cond: Record<Cond, string> };
-const latinBCMS = (snow: string, ijek = true): StageDict => ({
-  title: 'IZBOR STAZE', lap: 'KRUG', snow: ijek ? snow : 'SNEG',
+type StageDict = { title: string; lap: string; snow: string; loading: string; load: Record<string, string>; cond: Record<Cond, string> };
+const latinBCMS = (snow: string, ijek = true, road = 'CESTA'): StageDict => ({
+  title: 'IZBOR STAZE', lap: 'KRUG', snow: ijek ? snow : 'SNEG', loading: 'UČITAVANJE',
+  load: { textures: 'TEKSTURE', terrain: 'TEREN', road, town: 'GRAD I ZNAMENITOSTI', forest: 'ŠUMA I VRIJEME', cars: 'AUTOMOBILI' },
   cond: { night: 'NOĆ', golden: 'ZLATNI SAT', sunrise: 'IZLAZAK SUNCA', sunny: 'SUNČANO', day: 'DAN', halfRain: 'POLA STAZE KIŠA', halfSnow: `POLA STAZE ${ijek ? snow : 'SNEG'}` },
 });
 const STAGE_UI: Record<string, StageDict> = {
-  mk: { title: 'ИЗБОР НА ПАТЕКА', lap: 'КРУГ', snow: 'СНЕГ', cond: { night: 'НОЌ', golden: 'ЗЛАТЕН ЧАС', sunrise: 'ИЗГРЕВ', sunny: 'СОНЧЕВО', day: 'ДЕН', halfRain: 'ПОЛА ПАТЕКА ДОЖД', halfSnow: 'ПОЛА ПАТЕКА СНЕГ' } },
-  sl: { title: 'IZBIRA PROGE', lap: 'KROG', snow: 'SNEG', cond: { night: 'NOČ', golden: 'ZLATA URA', sunrise: 'SONČNI VZHOD', sunny: 'SONČNO', day: 'DAN', halfRain: 'POL PROGE DEŽ', halfSnow: 'POL PROGE SNEG' } },
+  mk: { title: 'ИЗБОР НА ПАТЕКА', lap: 'КРУГ', loading: 'СЕ ВЧИТУВА', load: { textures: 'ТЕКСТУРИ', terrain: 'ТЕРЕН', road: 'ПАТ', town: 'ГРАД И ЗНАМЕНИТОСТИ', forest: 'ШУМА И ВРЕМЕ', cars: 'АВТОМОБИЛИ' }, snow: 'СНЕГ', cond: { night: 'НОЌ', golden: 'ЗЛАТЕН ЧАС', sunrise: 'ИЗГРЕВ', sunny: 'СОНЧЕВО', day: 'ДЕН', halfRain: 'ПОЛА ПАТЕКА ДОЖД', halfSnow: 'ПОЛА ПАТЕКА СНЕГ' } },
+  sl: { title: 'IZBIRA PROGE', lap: 'KROG', loading: 'NALAGANJE', load: { textures: 'TEKSTURE', terrain: 'TEREN', road: 'CESTA', town: 'MESTO IN ZNAMENITOSTI', forest: 'GOZD IN VREME', cars: 'AVTOMOBILI' }, snow: 'SNEG', cond: { night: 'NOČ', golden: 'ZLATA URA', sunrise: 'SONČNI VZHOD', sunny: 'SONČNO', day: 'DAN', halfRain: 'POL PROGE DEŽ', halfSnow: 'POL PROGE SNEG' } },
   hr: { ...latinBCMS('SNIJEG'), title: 'ODABIR STAZE' },
   bs: latinBCMS('SNIJEG'),
-  sr: { title: 'ИЗБОР СТАЗЕ', lap: 'КРУГ', snow: 'СНЕГ', cond: { night: 'НОЋ', golden: 'ЗЛАТНИ САТ', sunrise: 'ИЗЛАЗАК СУНЦА', sunny: 'СУНЧАНО', day: 'ДАН', halfRain: 'ПОЛА СТАЗЕ КИША', halfSnow: 'ПОЛА СТАЗЕ СНЕГ' } },
+  sr: { title: 'ИЗБОР СТАЗЕ', lap: 'КРУГ', loading: 'УЧИТАВАЊЕ', load: { textures: 'ТЕКСТУРЕ', terrain: 'ТЕРЕН', road: 'ПУТ', town: 'ГРАД И ЗНАМЕНИТОСТИ', forest: 'ШУМА И ВРЕМЕ', cars: 'АУТОМОБИЛИ' }, snow: 'СНЕГ', cond: { night: 'НОЋ', golden: 'ЗЛАТНИ САТ', sunrise: 'ИЗЛАЗАК СУНЦА', sunny: 'СУНЧАНО', day: 'ДАН', halfRain: 'ПОЛА СТАЗЕ КИША', halfSnow: 'ПОЛА СТАЗЕ СНЕГ' } },
   cnr: latinBCMS('SNIJEG'),
-  it: { title: 'SCELTA TRACCIATO', lap: 'GIRO', snow: 'NEVE', cond: { night: 'NOTTE', golden: 'ORA DORATA', sunrise: 'ALBA', sunny: 'SOLE', day: 'GIORNO', halfRain: 'METÀ PIOGGIA', halfSnow: 'METÀ NEVE' } },
-  srl: latinBCMS('SNEG', false),
-  en: { title: 'SELECT STAGE', lap: 'LAP', snow: 'SNOW', cond: { night: 'NIGHT', golden: 'GOLDEN HOUR', sunrise: 'SUNRISE', sunny: 'SUNNY', day: 'DAY', halfRain: 'HALF RAIN', halfSnow: 'HALF SNOW' } },
+  it: { title: 'SCELTA TRACCIATO', lap: 'GIRO', loading: 'CARICAMENTO', load: { textures: 'TEXTURE', terrain: 'TERRENO', road: 'STRADA', town: 'CITTÀ E MONUMENTI', forest: 'BOSCO E METEO', cars: 'AUTO' }, snow: 'NEVE', cond: { night: 'NOTTE', golden: 'ORA DORATA', sunrise: 'ALBA', sunny: 'SOLE', day: 'GIORNO', halfRain: 'METÀ PIOGGIA', halfSnow: 'METÀ NEVE' } },
+  srl: { ...latinBCMS('SNEG', false, 'PUT'), load: { textures: 'TEKSTURE', terrain: 'TEREN', road: 'PUT', town: 'GRAD I ZNAMENITOSTI', forest: 'ŠUMA I VREME', cars: 'AUTOMOBILI' } },
+  en: { title: 'SELECT STAGE', lap: 'LAP', loading: 'LOADING', load: { textures: 'TEXTURES', terrain: 'TERRAIN', road: 'ROAD', town: 'TOWN & LANDMARKS', forest: 'TREES & WEATHER', cars: 'CARS' }, snow: 'SNOW', cond: { night: 'NIGHT', golden: 'GOLDEN HOUR', sunrise: 'SUNRISE', sunny: 'SUNNY', day: 'DAY', halfRain: 'HALF RAIN', halfSnow: 'HALF SNOW' } },
 };
 export const TS = () => STAGE_UI[lang().id];
 

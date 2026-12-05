@@ -11,7 +11,7 @@ coloured on the outline.
 
 | Stage | Country | Light | Weather | Landmarks |
 |-------|---------|-------|---------|-----------|
-| Vodno – Skopje | Macedonia | Day | Rain on half the lap | Forest road, Millennium Cross, Skopje and the Vardar below |
+| Skopje – Vodno | Macedonia | Day | Rain on half the lap | Forest road, Millennium Cross, Skopje and the Vardar below |
 | Beograd | Serbia | Night | Light rain on half the lap, strong mirror reflections | Lit apartment blocks, sodium street lamps, the Sava and a bridge, New Belgrade, Western City Gate, Temple of Saint Sava, Avala tower |
 | Zagreb | Croatia | Golden hour | Dry | Ochre blocks with red roofs, cathedral spires, blue trams, Sljeme tower |
 | Mostar | Bosnia and Herzegovina | Sunrise | Dry | The Neretva, the Old Bridge and its towers, stone houses, mosques and minarets, cypresses |
