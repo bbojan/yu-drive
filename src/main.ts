@@ -307,7 +307,9 @@ class Game {
     this.input.touch.setMode((this.state === 'race' || this.state === 'countdown') && !this.paused ? 'race' : 'menu');
     if (actions.includes('lang')) cycleLang(1);
     this.r.resize();
-    this.hud.resize(Math.round((this.r.internalW * 448) / 540), 448);
+    // HUD: 448 lines on landscape; portrait gets a 400-wide, tall canvas
+    const ar = this.r.aspect;
+    this.hud.resize(ar >= 1 ? Math.round(448 * ar) : 400, ar >= 1 ? 448 : Math.round(400 / ar));
     this.hud.clear();
 
     switch (this.state) {
@@ -339,7 +341,7 @@ class Game {
     const s = this.track.at(i), s2 = this.track.at(i + 30);
     this.r.camera.setPosition(s.x + s.rx * 12, s.y + 9 + Math.sin(this.time * 0.3) * 3, s.z + s.rz * 12);
     this.r.camera.lookAt(s2.x, s2.y + 2, s2.z);
-    this.r.camera.camera!.fov = 55;
+    this.r.fov = 55;
     this.hud.title(this.time, this.input.lastDevice === 'gamepad', this.input.touch.enabled);
     if (actions.includes('left')) cycleLang(-1);
     if (actions.includes('right')) cycleLang(1);
@@ -436,7 +438,7 @@ class Game {
     const dist = 5.2;
     this.r.camera.setPosition(p.x + Math.sin(ang) * dist, p.y + 1.6, p.z + Math.cos(ang) * dist);
     this.r.camera.lookAt(p.x, p.y + 0.7, p.z);
-    this.r.camera.camera!.fov = 50;
+    this.r.fov = 50;
     this.hud.select(this.carIdx, this.colorIdx, this.selRow, this.laps, this.nickname, this.editingNick, this.time);
   }
 
@@ -726,7 +728,7 @@ class Game {
       const yaw = q.yaw + o.a;
       cam.setPosition(q.x + Math.sin(yaw) * o.d, q.y + o.h, q.z + Math.cos(yaw) * o.d);
       cam.lookAt(new pc.Vec3(q.x, q.y + 0.7, q.z));
-      cam.camera!.fov = 40;
+      this.r.fov = 40;
       return;
     }
     if (this.camMode === 2) {
@@ -763,7 +765,7 @@ class Game {
       cam.lookAt(this.camLook);
     }
     this.shake = Math.max(0, this.shake - dt * 2.5);
-    cam.camera!.fov = lerp(cam.camera!.fov, 58 + clamp(sp, 0, 50) * 0.22 + (p.boosting ? 7 : 0), Math.min(1, dt * 3));
+    this.r.fov = lerp(this.r.fov, 58 + clamp(sp, 0, 50) * 0.22 + (p.boosting ? 7 : 0), Math.min(1, dt * 3));
     if (this.camNameT > 0) this.camNameT -= dt;
   }
 

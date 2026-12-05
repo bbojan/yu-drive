@@ -3,8 +3,10 @@ import { postMaterial } from './materials';
 import { SUN_DIR, WorldLayers } from '../world/world';
 import { clamp, lerp } from '../util';
 
+/** Internal lines on a landscape screen; portrait screens keep the same pixel budget. */
 export const INTERNAL_H = 540;
-const REFL_H = 150;
+const BUDGET = 960 * 540;
+const REFL_RATIO = 150 / 540;
 
 /**
  * PS2-ish pipeline:
@@ -24,6 +26,10 @@ export class Renderer {
   private post!: pc.ShaderMaterial;
   private frame = 0;
   internalW = 640;
+  internalH = INTERNAL_H;
+  aspect = 16 / 9;
+  /** Gameplay FOV (vertical at 1:1 or wider); widened automatically on portrait screens. */
+  fov = 60;
   interlace = 0.55;
   scanlines = 0.5;
   fade = 1;
@@ -108,18 +114,22 @@ export class Renderer {
 
   resize() {
     const cw = this.device.width, ch = this.device.height;
-    const aspect = clamp(cw / Math.max(ch, 1), 1.0, 2.4);
-    const w = Math.round((INTERNAL_H * aspect) / 2) * 2;
-    if (w === this.internalW && this.rts.length) return;
+    // portrait phones included: never stretch, keep the real screen shape
+    const aspect = clamp(cw / Math.max(ch, 1), 0.35, 2.4);
+    this.aspect = aspect;
+    const h = aspect >= 1 ? INTERNAL_H : Math.round(Math.sqrt(BUDGET / aspect) / 2) * 2;
+    const w = Math.round((h * aspect) / 2) * 2;
+    if (w === this.internalW && h === this.internalH && this.rts.length) return;
     this.internalW = w;
+    this.internalH = h;
     for (const rt of this.rts) { rt.colorBuffer?.destroy(); rt.destroy(); }
     this.reflRT?.colorBuffer?.destroy();
     this.reflRT?.destroy();
-    this.rts = [this.makeRT(w, INTERNAL_H, 'fieldA'), this.makeRT(w, INTERNAL_H, 'fieldB')];
-    const rw = Math.round(REFL_H * aspect);
-    this.reflRT = this.makeRT(rw, REFL_H, 'reflection');
-    this.camera.camera!.aspectRatio = w / INTERNAL_H;
-    this.reflCam.camera!.aspectRatio = w / INTERNAL_H;
+    this.rts = [this.makeRT(w, h, 'fieldA'), this.makeRT(w, h, 'fieldB')];
+    const rh = Math.round(h * REFL_RATIO);
+    this.reflRT = this.makeRT(Math.max(2, Math.round(rh * aspect)), rh, 'reflection');
+    this.camera.camera!.aspectRatio = w / h;
+    this.reflCam.camera!.aspectRatio = w / h;
     this.reflCam.camera!.renderTarget = this.reflRT;
     // clear both fields to avoid garbage on the first frames
     this.camera.camera!.renderTarget = this.rts[0];
@@ -133,7 +143,11 @@ export class Renderer {
     this.camera.camera!.renderTarget = curRT;
     this.post.setParameter('u_cur', curRT.colorBuffer!);
     this.post.setParameter('u_prev', prevRT.colorBuffer!);
-    this.post.setParameter('u_res', [this.internalW, INTERNAL_H]);
+    this.post.setParameter('u_res', [this.internalW, this.internalH]);
+    // portrait: keep roughly the landscape horizontal view instead of a keyhole
+    const vfov = this.aspect >= 1 ? this.fov
+      : Math.min(95, (2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) * 0.85 / this.aspect) * 180) / Math.PI);
+    this.camera.camera!.fov = Math.max(this.fov, vfov);
     this.post.setParameter('u_field', cur);
     this.post.setParameter('u_interlace', this.interlace);
     this.post.setParameter('u_scanlines', this.scanlines);
@@ -151,7 +165,7 @@ export class Renderer {
     scope.resolve('u_sunDir').setValue([SUN_DIR.x, SUN_DIR.y, SUN_DIR.z]);
     scope.resolve('u_sunAmount').setValue(sunAmount * (1 - r));
     scope.resolve('u_reflTex').setValue(this.reflRT.colorBuffer);
-    scope.resolve('u_screenSize').setValue([this.internalW, INTERNAL_H]);
+    scope.resolve('u_screenSize').setValue([this.internalW, this.internalH]);
     this.camera.camera!.clearColor = new pc.Color(fog[0], fog[1], fog[2], 0);
     this.reflCam.camera!.clearColor = new pc.Color(fog[0], fog[1], fog[2], 0);
 

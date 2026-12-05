@@ -37,7 +37,7 @@ The repo includes a GitHub Actions workflow, `.github/workflows/pages.yml`. On
 every push to `main` it builds the game and publishes `dist/` to GitHub
 Pages. The Vite `base` is `./`, so the build works under any repository name.
 
-One-time setup:
+Step-by-step instructions are in [DEPLOY.md](DEPLOY.md). In short:
 
 1. Create a GitHub repository and push this project to its `main` branch.
 2. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
