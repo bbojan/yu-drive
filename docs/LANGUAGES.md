@@ -17,7 +17,7 @@ different.
 | HR    | Hrvatski            | Latin    | IVICA        |
 | BA    | Bosanski            | Latin    | MIRZA        |
 | RS    | Српски              | Cyrillic | DRAGAN       |
-| CG    | Crnogorski          | Latin    | MILO         |
+| MN    | Crnogorski          | Latin    | MILO         |
 | TS    | Italiano (Trieste)  | Latin    | BRUNO        |
 | SR    | Srpski, latinica (Belgrade) | Latin | BRANKO  |
 | MK    | English             | Latin    | (GOCE sits out) |

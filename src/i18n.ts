@@ -14,7 +14,7 @@ export const LANGS: Lang[] = [
   { id: 'hr', plate: 'HR', name: 'HRVATSKI', cyr: false },
   { id: 'bs', plate: 'BA', name: 'BOSANSKI', cyr: false },
   { id: 'sr', plate: 'RS', name: 'СРПСКИ', cyr: true },
-  { id: 'cnr', plate: 'CG', name: 'CRNOGORSKI', cyr: false },
+  { id: 'cnr', plate: 'MN', name: 'CRNOGORSKI', cyr: false },
   { id: 'it', plate: 'TS', name: 'ITALIANO', cyr: false },
   { id: 'srl', plate: 'SR', name: 'SRPSKI (LATINICA)', cyr: false },
   { id: 'en', plate: 'MK', name: 'ENGLISH', cyr: false },

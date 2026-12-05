@@ -27,7 +27,7 @@ const AI_DRIVERS: [string, string][] = [
   ['HR', 'IVICA'],   // Croatia
   ['BA', 'MIRZA'],   // Bosnia and Herzegovina
   ['RS', 'DRAGAN'],  // Serbia
-  ['CG', 'MILO'],    // Montenegro
+  ['MN', 'MILO'],    // Montenegro
   ['TS', 'BRUNO'],   // Trieste
   ['SR', 'BRANKO'],  // Belgrade
 ];
