@@ -19,7 +19,7 @@ different.
 | RS    | Српски              | Cyrillic | DRAGAN       |
 | CG    | Crnogorski          | Latin    | MILO         |
 | TS    | Italiano (Trieste)  | Latin    | BRUNO        |
-| BG    | Srpski, latinica (Belgrade) | Latin | BRANKO  |
+| SR    | Srpski, latinica (Belgrade) | Latin | BRANKO  |
 | MK    | English             | Latin    | (GOCE sits out) |
 
 All menu text, HUD labels, in-race messages, car descriptions, radio status

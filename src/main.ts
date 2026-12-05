@@ -29,7 +29,7 @@ const AI_DRIVERS: [string, string][] = [
   ['RS', 'DRAGAN'],  // Serbia
   ['CG', 'MILO'],    // Montenegro
   ['TS', 'BRUNO'],   // Trieste
-  ['BG', 'BRANKO'],  // Belgrade
+  ['SR', 'BRANKO'],  // Belgrade
 ];
 const DT = 1 / 120;
 
