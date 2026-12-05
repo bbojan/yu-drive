@@ -1,3 +1,5 @@
+import { T, onLang } from './i18n';
+
 // Car-radio widget: a small head-unit button in the top-left corner that opens
 // a station list. Naxi streams are plain HTTPS Shoutcast streams, so a hidden
 // <audio> element plays them directly (no iframe needed).
@@ -117,15 +119,16 @@ export class Radio {
     this.toastEl = document.createElement('div');
     this.toastEl.id = 'radio-toast';
     document.body.appendChild(this.toastEl);
-    this.audio.addEventListener('playing', () => { this.render('LIVE'); this.toast(); });
-    this.audio.addEventListener('waiting', () => this.render('TUNING...'));
-    this.audio.addEventListener('error', () => { if (this.playing) { this.playing = false; this.render('NO SIGNAL'); } });
+    this.audio.addEventListener('playing', () => { this.render(T().live); this.toast(); });
+    this.audio.addEventListener('waiting', () => this.render(T().tuning));
+    this.audio.addEventListener('error', () => { if (this.playing) { this.playing = false; this.render(T().noSignal); } });
     window.addEventListener('keydown', (e) => {
       if (document.activeElement?.tagName === 'INPUT') return;
       if (e.key === 'm' || e.key === 'M') { this.userTouched = true; this.toggle(); }
       if ((e.key === 'n' || e.key === 'N') && !e.repeat) { this.userTouched = true; this.step(e.shiftKey ? -1 : 1); }
     });
     this.render();
+    onLang(() => this.render());
 
     // Browsers only allow audio after a user gesture: start Ex-YU Rock on the
     // very first click / key press anywhere (menus included), unless the
@@ -175,11 +178,11 @@ export class Radio {
     // re-set src each time so we join the live stream instead of a stale buffer
     this.audio.src = STATIONS[this.current].url;
     this.playing = true;
-    this.render('TUNING...');
+    this.render(T().tuning);
     this.toast();
     this.audio.play().catch((err: DOMException) => {
       this.playing = false;
-      this.render(err?.name === 'NotAllowedError' ? 'PRESS ANY KEY' : 'NO SIGNAL');
+      this.render(err?.name === 'NotAllowedError' ? T().pressKey : T().noSignal);
     });
   }
 
@@ -198,7 +201,7 @@ export class Radio {
 
   private render(status?: string) {
     const s = STATIONS[this.current];
-    this.lcd.textContent = `${s.name} ${status ?? (this.playing ? 'LIVE' : 'OFF')}`;
+    this.lcd.textContent = `${s.name} ${status ?? (this.playing ? T().live : T().radioOff)}`;
     this.pp.textContent = this.playing ? '❚❚' : '▶';
     this.head.classList.toggle('on', this.playing);
     this.stButtons.forEach((b, i) => b.classList.toggle('sel', i === this.current));

@@ -1,7 +1,7 @@
 import { Controls } from './car/physics';
 import { clamp } from './util';
 
-export type MenuAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'pause' | 'camera' | 'reset';
+export type MenuAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'pause' | 'camera' | 'reset' | 'lang';
 
 /**
  * Keyboard + Gamepad (standard mapping). Driving controls are analogue on a
@@ -29,7 +29,7 @@ export class Input {
           ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down',
           ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right',
           Enter: 'confirm', Escape: 'pause', Backspace: 'back', p: 'pause', P: 'pause',
-          c: 'camera', C: 'camera', r: 'reset', R: 'reset',
+          c: 'camera', C: 'camera', r: 'reset', R: 'reset', l: 'lang', L: 'lang',
         };
         const act = map[e.key];
         if (act) this.pressed.push(act);

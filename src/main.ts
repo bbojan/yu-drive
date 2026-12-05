@@ -13,10 +13,13 @@ import { Audio } from './audio';
 import { Hud, RaceRow } from './hud';
 import { clamp, lerp, rng } from './util';
 import { Radio } from './radio';
+import { T, lang, cycleLang, onLang } from './i18n';
 
 type State = 'loading' | 'title' | 'select' | 'countdown' | 'race' | 'results';
-// Rivals: plate code of another republic / province + a name from there.
+// Rivals: plate code of another republic / city + a name from there. The one
+// whose code matches the player's language-chosen plate sits this race out.
 const AI_DRIVERS: [string, string][] = [
+  ['MK', 'GOCE'],    // Macedonia
   ['SI', 'JANEZ'],   // Slovenia
   ['HR', 'IVICA'],   // Croatia
   ['BA', 'MIRZA'],   // Bosnia and Herzegovina
@@ -25,7 +28,6 @@ const AI_DRIVERS: [string, string][] = [
   ['TS', 'BRUNO'],   // Trieste
   ['BG', 'BRANKO'],  // Belgrade
 ];
-const PLAYER_PLATE = 'MK';
 const DT = 1 / 120;
 
 interface Racer {
@@ -114,7 +116,9 @@ class Game {
     window.addEventListener('resize', () => this.app.resizeCanvas());
     this.world = new World(this.track);
     this.hud = new Hud(this.hudCanvas, this.track);
-    this.hud.loading('BUILDING VODNO...');
+    this.hud.loading(T().loading);
+    // new language -> new plate for the player (and a rival swap) while in the menus
+    onLang(() => { if (this.state === 'title' || this.state === 'select') this.buildRacers(); });
     this.nickInput.value = this.nickname;
     this.nickInput.addEventListener('input', () => {
       this.nickname = this.nickInput.value.replace(/[^\p{L}\p{N} .\-_!]/gu, '').slice(0, 12);
@@ -170,7 +174,7 @@ class Game {
     this.app.root.addChild(this.sky);
   }
 
-  private makeRacer(spec: CarSpec, color: number[], name: string, isPlayer: boolean, plate = PLAYER_PLATE): Racer {
+  private makeRacer(spec: CarSpec, color: number[], name: string, isPlayer: boolean, plate = lang().plate): Racer {
     const device = this.app.graphicsDevice;
     const root = new pc.Entity(name);
     const body = new pc.Entity('body');
@@ -235,7 +239,7 @@ class Game {
     const R = rng(Math.floor(Math.random() * 1e9));
     const others = CARS.map((_, i) => i).filter((i) => i !== this.carIdx);
     others.sort(() => R() - 0.5);
-    const drivers = [...AI_DRIVERS].sort(() => R() - 0.5);
+    const drivers = AI_DRIVERS.filter(([p]) => p !== lang().plate).sort(() => R() - 0.5);
     others.forEach((ci, k) => {
       const spec = CARS[ci];
       const col = spec.colors[0]; // each model in its signature factory colour
@@ -289,6 +293,7 @@ class Game {
     this.input.poll();
     this.radio.pollPad();
     const actions = this.input.consume();
+    if (actions.includes('lang')) cycleLang(1);
     this.r.resize();
     this.hud.resize(Math.round((this.r.internalW * 448) / 540), 448);
     this.hud.clear();
@@ -324,6 +329,8 @@ class Game {
     this.r.camera.lookAt(s2.x, s2.y + 2, s2.z);
     this.r.camera.camera!.fov = 55;
     this.hud.title(this.time, this.input.lastDevice === 'gamepad');
+    if (actions.includes('left')) cycleLang(-1);
+    if (actions.includes('right')) cycleLang(1);
     if (actions.includes('confirm') || (actions.includes('pause') && this.input.lastDevice === 'gamepad')) {
       this.audio.start();
       this.audio.blip();
@@ -365,23 +372,25 @@ class Game {
       if (actions.includes('confirm') || actions.includes('back')) this.stopNickEdit();
     } else {
       for (const a of actions) {
-        if (a === 'up') { this.selRow = (this.selRow + 4) % 5; this.audio.blip(); }
-        if (a === 'down') { this.selRow = (this.selRow + 1) % 5; this.audio.blip(); }
+        if (a === 'up') { this.selRow = (this.selRow + 5) % 6; this.audio.blip(); }
+        if (a === 'down') { this.selRow = (this.selRow + 1) % 6; this.audio.blip(); }
         if (a === 'left' || a === 'right') {
           const d = a === 'left' ? -1 : 1;
           if (this.selRow === 0) { this.carIdx = (this.carIdx + d + CARS.length) % CARS.length; this.colorIdx = 0; this.buildRacers(); }
           if (this.selRow === 1) { this.colorIdx = (this.colorIdx + d + 4) % 4; this.refreshPlayerCar(); }
           if (this.selRow === 2) this.laps = clamp(this.laps + d, 1, 9);
+          if (this.selRow === 4) cycleLang(d);
           this.audio.blip();
         }
         if (a === 'confirm') {
           if (this.selRow === 3) this.startNickEdit();
-          else if (this.selRow === 4 || this.selRow === 0) {
+          else if (this.selRow === 5 || this.selRow === 0) {
             this.audio.beep(false);
             this.setupRace();
             this.setState('countdown');
             return;
-          } else this.selRow = Math.min(this.selRow + 1, 4);
+          } else if (this.selRow === 4) cycleLang(1);
+          else this.selRow = Math.min(this.selRow + 1, 5);
         }
         if (a === 'back') { this.setState('title'); return; }
       }
@@ -414,7 +423,7 @@ class Game {
     if (remain <= 0.6) {
       this.audio.beep(true);
       this.setState('race');
-      this.message = 'GO!';
+      this.message = T().goMsg;
       this.messageT = 1;
     }
     this.drawRaceHud();
@@ -462,14 +471,15 @@ class Game {
     }
 
     const done = this.racers.filter((r) => r.finish != null).length;
-    if (this.player.finish != null && this.message !== 'FINISH') { this.message = 'FINISH'; this.messageT = 3; }
+    if (this.player.finish != null && this.message !== T().finish) { this.message = T().finish; this.messageT = 3; }
     if (this.player.finish != null && (done === this.racers.length || this.raceTime - this.player.finish > 25)) this.finishRace();
-    if (this.messageT > 0) this.messageT -= dt; else if (this.message && this.message !== 'FINISH') this.message = null;
+    if (this.messageT > 0) this.messageT -= dt; else if (this.message && this.message !== T().finish) this.message = null;
     this.drawRaceHud();
   }
 
   private updatePause(actions: MenuAction[]) {
-    const opts = ['RESUME', 'RESTART', `INTERLACE: ${this.r.interlace ? 'ON' : 'OFF'}`, `SCANLINES: ${this.r.scanlines ? 'ON' : 'OFF'}`, `SOUND: ${this.audio.muted ? 'OFF' : 'ON'}`, 'QUIT TO MENU'];
+    const d = T(), oo = (b: boolean) => (b ? d.on : d.off);
+    const opts = [d.resume, d.restart, `${d.interlace}: ${oo(!!this.r.interlace)}`, `${d.scanlines}: ${oo(!!this.r.scanlines)}`, `${d.sound}: ${oo(!this.audio.muted)}`, d.quit];
     for (const a of actions) {
       if (a === 'up') this.pauseSel = (this.pauseSel + opts.length - 1) % opts.length;
       if (a === 'down') this.pauseSel = (this.pauseSel + 1) % opts.length;
@@ -573,7 +583,7 @@ class Game {
           const lt = this.raceTime - r.lapStart;
           r.last = lt;
           if (r.best == null || lt < r.best) r.best = lt;
-          if (r.isPlayer && lap < this.laps) { this.message = lap === this.laps - 1 ? 'FINAL LAP' : `LAP ${lap + 1}`; this.messageT = 2; }
+          if (r.isPlayer && lap < this.laps) { this.message = lap === this.laps - 1 ? T().finalLap : `${T().lap} ${lap + 1}`; this.messageT = 2; }
         }
         r.maxLap = lap;
         r.lapStart = this.raceTime;
@@ -727,7 +737,7 @@ class Game {
       return b.progress - a.progress;
     });
     const pos = sorted.indexOf(p) + 1;
-    const camNames = ['CHASE', 'FAR CHASE', 'BUMPER'];
+    const camNames = T().cams;
     this.hud.race({
       pos, total: this.racers.length, lap: clamp(p.maxLap + 1, 1, this.laps), laps: this.laps,
       time: this.raceTime, lapTime: this.state === 'race' && p.finish == null ? this.raceTime - p.lapStart : 0, best: p.best, last: p.last,

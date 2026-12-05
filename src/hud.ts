@@ -1,6 +1,7 @@
 import { CARS, CarSpec } from './car/cars';
 import { Track } from './world/track';
 import { clamp } from './util';
+import { T, lang, localName } from './i18n';
 
 export interface RaceRow {
   name: string;
@@ -163,23 +164,26 @@ export class Hud {
     this.ctx.fillStyle = 'rgba(0,0,0,0.25)';
     this.ctx.fillRect(0, 0, this.w, this.h);
     this.yuLogo(cx, 56, 1);
-    this.text('STAGE: VODNO FOREST  *  SKOPJE', cx, 196, 13, '#cfe0ff', 'center');
-    this.text('8 CARS  *  HALF DRY, HALF RAIN', cx, 214, 11, '#9ab', 'center');
-    this.text('a game by BOJAN BOZINOVSKI - BUSH', cx, this.h - 62, 11, '#ffd23a', 'center');
-    if (Math.floor(t * 2) % 2 === 0) this.text(padHint ? 'PRESS (A) / START' : 'PRESS ENTER', cx, 300, 18, '#fff', 'center');
-    this.text('ARROWS/WASD drive  SPACE handbrake  C camera  R reset  ESC pause  M radio  N station', cx, this.h - 40, 10, '#9ab', 'center');
-    this.text('PAD: stick steer  RT gas  LT brake  A handbrake  Y camera  LB station', cx, this.h - 26, 10, '#9ab', 'center');
+    const d = T();
+    this.text(`${d.stage}: VODNO FOREST`, cx, 196, 13, '#cfe0ff', 'center');
+    this.text(d.place, cx, 214, 11, '#9ab', 'center');
+    this.text(`${d.credit} BOJAN BOZINOVSKI - BUSH`, cx, this.h - 62, 11, '#ffd23a', 'center');
+    if (Math.floor(t * 2) % 2 === 0) this.text(padHint ? d.pressPad : d.pressEnter, cx, 300, 18, '#fff', 'center');
+    this.text(`L  < ${lang().name} >  ${lang().plate}`, cx, 248, 12, '#9cff5a', 'center');
+    this.text(d.keys, cx, this.h - 40, 9, '#9ab', 'center');
+    this.text(d.pad, cx, this.h - 26, 9, '#9ab', 'center');
   }
 
   select(carIdx: number, colorIdx: number, row: number, laps: number, nick: string, editingNick: boolean, t: number) {
     const spec: CarSpec = CARS[carIdx];
     const W = this.w;
-    this.logo('CAR SELECT', W / 2, 14, 30);
+    const d = T();
+    this.logo(d.carSelect, W / 2, 14, 30);
     // left panel: stats
     const px = 16, py = 64;
     this.panel(px, py, 210, 236);
-    this.text(spec.name, px + 10, py + 8, 18, '#ffd23a');
-    this.text(`${spec.origin}  ${spec.drive}`, px + 10, py + 30, 11, '#9cf');
+    this.text(localName(spec.name), px + 10, py + 8, 18, '#ffd23a');
+    this.text(`${localName(spec.origin)}  ${spec.drive}`, px + 10, py + 30, 11, '#9cf');
     const wrap = (s: string, y: number) => {
       const words = s.split(' ');
       let line = '';
@@ -190,7 +194,7 @@ export class Hud {
       }
       this.text(line, px + 10, yy, 10, '#dde');
     };
-    wrap(spec.blurb, py + 46);
+    wrap(d.blurbs[spec.id] ?? spec.blurb, py + 46);
     const bar = (label: string, v: number, y: number) => {
       this.text(label, px + 10, y, 10, '#bcd', 'left', false);
       this.ctx.fillStyle = '#1a2440';
@@ -201,20 +205,20 @@ export class Hud {
         this.ctx.fillRect(px + 81 + i * 8, y + 2, 6, 6);
       }
     };
-    bar('POWER', spec.power / 80, py + 92);
-    bar('PWR/WT', spec.power / spec.mass / 0.095, py + 108);
-    bar('GRIP', (spec.grip - 0.9) / 0.16, py + 124);
-    bar('TOP SPD', Math.cbrt((spec.power * 1000) / spec.drag) / 56, py + 140);
-    bar('ROLL', spec.roll / 2.3, py + 156);
-    this.text(`${spec.power} kW  ${spec.mass} kg  ${spec.gears.length}-spd`, px + 10, py + 176, 10, '#9ab');
+    bar(d.stats[0], spec.power / 80, py + 92);
+    bar(d.stats[1], spec.power / spec.mass / 0.095, py + 108);
+    bar(d.stats[2], (spec.grip - 0.9) / 0.16, py + 124);
+    bar(d.stats[3], Math.cbrt((spec.power * 1000) / spec.drag) / 56, py + 140);
+    bar(d.stats[4], spec.roll / 2.3, py + 156);
+    this.text(`${spec.power} kW  ${spec.mass} kg  ${spec.gears.length} ${d.gears}`, px + 10, py + 176, 10, '#9ab');
     this.text(`${carIdx + 1} / ${CARS.length}`, px + 10, py + 214, 10, '#789');
 
     // right panel: options
     const ox = W - 226, oy = 64;
-    this.panel(ox, oy, 210, 236);
-    const rows = ['CAR', 'COLOUR', 'LAPS', 'NICKNAME', 'START RACE'];
+    this.panel(ox, oy, 210, 252);
+    const rows = d.rows;
     rows.forEach((r, i) => {
-      const y = oy + 12 + i * 42;
+      const y = oy + 10 + i * 36;
       const sel = row === i;
       if (sel) {
         this.ctx.fillStyle = `rgba(255,210,58,${0.18 + 0.1 * Math.sin(t * 6)})`;
@@ -222,10 +226,11 @@ export class Hud {
       }
       this.text(r, ox + 12, y, 11, sel ? '#ffd23a' : '#9cf', 'left', false);
       let val = '';
-      if (i === 0) val = `< ${spec.name} >`;
+      if (i === 0) val = `< ${localName(spec.name)} >`;
       if (i === 2) val = `< ${laps} >`;
       if (i === 3) val = editingNick ? `${nick}${Math.floor(t * 3) % 2 ? '_' : ' '}` : nick;
-      if (i === 4) val = sel ? '> GO <' : '';
+      if (i === 4) val = `< ${lang().name} >`;
+      if (i === 5) val = sel ? `> ${d.go} <` : '';
       if (i === 1) {
         spec.colors.forEach((c, k) => {
           this.ctx.fillStyle = k === colorIdx ? '#fff' : '#223';
@@ -235,7 +240,7 @@ export class Hud {
         });
       } else this.text(val, ox + 12, y + 14, 14, '#fff', 'left', false);
     });
-    this.text(editingNick ? 'TYPE NAME, ENTER TO OK' : 'ENTER on NICKNAME to edit', ox + 12, oy + 220, 9, '#789', 'left', false);
+    this.text(editingNick ? d.typeName : d.editHint, ox + 12, oy + 236, 9, '#789', 'left', false);
   }
 
   race(o: {
@@ -250,14 +255,16 @@ export class Hud {
     const px0 = 64;
     this.text(`${o.pos}`, px0, 12, 44, '#ffd23a');
     this.text(`/${o.total}`, px0 + (o.pos > 9 ? 52 : 28), 34, 16, '#fff');
-    this.text('POS', px0 + 2, 58, 10, '#9cf');
+    const d = T();
+    this.text(d.pos, px0 + 2, 58, 10, '#9cf');
     // lap & times
     const tx = W - 170;
     this.panel(tx, 10, 160, 66, 0.45);
-    this.text(`LAP ${Math.min(o.lap, o.laps)}/${o.laps}`, tx + 8, 14, 14, '#fff', 'left', false);
-    this.text(`TIME ${fmt(o.time)}`, tx + 8, 32, 11, '#dfe', 'left', false);
-    this.text(`LAP  ${fmt(o.lapTime)}`, tx + 8, 45, 11, '#dfe', 'left', false);
-    this.text(`BEST ${fmt(o.best)}`, tx + 8, 58, 11, '#ffd23a', 'left', false);
+    const pad = (s: string) => s.padEnd(Math.max(d.time.length, d.lap.length, d.best.length) + 1);
+    this.text(`${d.lap} ${Math.min(o.lap, o.laps)}/${o.laps}`, tx + 8, 14, 14, '#fff', 'left', false);
+    this.text(`${pad(d.time)}${fmt(o.time)}`, tx + 8, 32, 11, '#dfe', 'left', false);
+    this.text(`${pad(d.lap)}${fmt(o.lapTime)}`, tx + 8, 45, 11, '#dfe', 'left', false);
+    this.text(`${pad(d.best)}${fmt(o.best)}`, tx + 8, 58, 11, '#ffd23a', 'left', false);
 
     // tacho (bottom right)
     const cx = W - 74, cy = H - 70, R = 52;
@@ -304,9 +311,9 @@ export class Hud {
       const s = car.player ? 5 : 3;
       c.fillRect(Math.round(mx + x - s / 2), Math.round(my + y - s / 2), s, s);
     }
-    if (o.wet > 0.3) this.text('WET', mx + 2, my - 20, 11, '#7cf');
+    if (o.wet > 0.3) this.text(d.wet, mx + 2, my - 20, 11, '#7cf');
 
-    if (o.wrongWay && Math.floor(o.time * 3) % 2 === 0) this.text('WRONG WAY', W / 2, H / 2 - 60, 26, '#ff4a2a', 'center');
+    if (o.wrongWay && Math.floor(o.time * 3) % 2 === 0) this.text(d.wrongWay, W / 2, H / 2 - 60, 26, '#ff4a2a', 'center');
     if (o.message) {
       const k = clamp(o.messageT, 0, 1);
       this.text(o.message, W / 2, H / 2 - 100, o.message.length < 4 ? 64 : 28, k > 0 ? '#ffd23a' : '#fff', 'center');
@@ -316,7 +323,7 @@ export class Hud {
 
   countdown(n: number) {
     const W = this.w, H = this.h;
-    const label = n > 0 ? `${n}` : 'GO!';
+    const label = n > 0 ? `${n}` : T().goMsg;
     this.logo(label, W / 2, H / 2 - 90, 90);
   }
 
@@ -324,7 +331,7 @@ export class Hud {
     const W = this.w, H = this.h;
     this.ctx.fillStyle = 'rgba(0,0,10,0.55)';
     this.ctx.fillRect(0, 0, W, H);
-    this.logo('PAUSE', W / 2, 90, 44);
+    this.logo(T().pause, W / 2, 90, 44);
     opts.forEach((o, i) => this.text(i === sel ? `> ${o} <` : o, W / 2, 170 + i * 28, 16, i === sel ? '#ffd23a' : '#dde', 'center'));
   }
 
@@ -332,7 +339,7 @@ export class Hud {
     const W = this.w;
     this.ctx.fillStyle = 'rgba(0,0,10,0.5)';
     this.ctx.fillRect(0, 0, W, this.h);
-    this.logo('RESULTS', W / 2, 20, 40);
+    this.logo(T().results, W / 2, 20, 40);
     const x0 = W / 2 - 230;
     this.panel(x0, 76, 460, 22 * rows.length + 20);
     rows.forEach((r, i) => {
@@ -341,12 +348,12 @@ export class Hud {
       this.ctx.fillStyle = rgb(r.color);
       this.ctx.fillRect(x0 + 40, y + 2, 10, 10);
       this.text(`${i + 1}`, x0 + 14, y, 13, col, 'left', false);
-      this.text(r.name, x0 + 58, y, 13, col, 'left', false);
-      this.text(r.car, x0 + 190, y, 11, '#9cf', 'left', false);
+      this.text(localName(r.name), x0 + 58, y, 13, col, 'left', false);
+      this.text(localName(r.car), x0 + 190, y, 11, '#9cf', 'left', false);
       this.text(r.time != null ? fmt(r.time) : 'DNF', x0 + 330, y, 13, col, 'left', false);
       this.text(fmt(r.best), x0 + 410, y + 2, 9, '#9ab', 'left', false);
     });
-    if (Math.floor(t * 2) % 2 === 0) this.text('ENTER / (A) : RACE AGAIN     ESC / (B) : MENU', W / 2, this.h - 40, 12, '#fff', 'center');
+    if (Math.floor(t * 2) % 2 === 0) this.text(T().again, W / 2, this.h - 40, 12, '#fff', 'center');
   }
 
   loading(msg: string) {
