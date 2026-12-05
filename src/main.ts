@@ -81,7 +81,7 @@ class Game {
   carIdx = 0;
   colorIdx = 0;
   selRow = 0;
-  nickname = 'Bush';
+  nickname = 'Bojan';
   editingNick = false;
   paused = false;
   pauseSel = 0;
@@ -242,7 +242,7 @@ class Game {
       this.racers.push(rc);
     });
     const pspec = CARS[this.carIdx];
-    this.player = this.makeRacer(pspec, pspec.colors[this.colorIdx % pspec.colors.length], this.nickname || 'Bush', true);
+    this.player = this.makeRacer(pspec, pspec.colors[this.colorIdx % pspec.colors.length], this.nickname || 'Bojan', true);
     if (this.autopilot) this.player.ai = new AIDriver(0.95, 0.5);
     this.racers.push(this.player); // player starts at the back of the grid
     this.gridRacers();
@@ -341,7 +341,7 @@ class Game {
     if (!this.editingNick) return;
     this.editingNick = false;
     this.input.typing = false;
-    this.nickname = this.nickname.trim() || 'Bush';
+    this.nickname = this.nickname.trim() || 'Bojan';
     this.nickInput.blur();
     this.refreshPlayerCar();
   }
