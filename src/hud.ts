@@ -278,19 +278,19 @@ export class Hud {
     rows.forEach((r, i) => {
       const y = oy + 10 + i * 36;
       const sel = row === i;
-      this.hit(ox + 4, y - 4, 70, 36, `row:${i}:-1`);
-      this.hit(ox + 74, y - 4, 62, 36, `row:${i}:0`);
-      this.hit(ox + 136, y - 4, 70, 36, `row:${i}:1`);
+      // whole row selects; the drawn arrow buttons at the panel edges step
+      const arrows = i === 0 || i === 2 || i === 4;
+      this.hit(ox + 4, y - 4, 202, 36, `row:${i}:0`);
       if (sel) {
         this.ctx.fillStyle = `rgba(255,210,58,${0.18 + 0.1 * Math.sin(t * 6)})`;
         this.ctx.fillRect(ox + 4, y - 4, 202, 36);
       }
       this.text(r, ox + 12, y, 11, sel ? '#ffd23a' : '#9cf', 'left', false);
       let val = '';
-      if (i === 0) val = `< ${localName(spec.name)} >`;
-      if (i === 2) val = `< ${laps} >`;
+      if (i === 0) val = localName(spec.name);
+      if (i === 2) val = `${laps}`;
       if (i === 3) val = editingNick ? `${nick}${Math.floor(t * 3) % 2 ? '_' : ' '}` : nick;
-      if (i === 4) val = `< ${lang().name} >`;
+      if (i === 4) val = lang().name;
       if (i === 5) val = sel ? `> ${d.go} <` : '';
       if (i === 1) {
         spec.colors.forEach((c, k) => {
@@ -300,6 +300,15 @@ export class Hud {
           this.ctx.fillStyle = rgb(c);
           this.ctx.fillRect(ox + 14 + k * 30, y + 16, 20, 10);
         });
+      } else if (arrows) {
+        // ◀ value ▶ : arrow boxes exactly where they are hit-tested
+        for (const [dir, bx] of [[-1, ox + 8], [1, ox + 178]] as const) {
+          this.ctx.fillStyle = sel ? '#ffd23a' : 'rgba(120,170,255,0.35)';
+          this.ctx.fillRect(bx, y + 12, 24, 18);
+          this.text(dir < 0 ? '<' : '>', bx + 12, y + 13, 14, sel ? '#111' : '#fff', 'center', false);
+          this.hit(bx - 6, y - 4, 36, 36, `row:${i}:${dir}`);
+        }
+        this.text(val, ox + 105, y + 14, val.length > 14 ? 11 : 14, '#fff', 'center', false);
       } else this.text(val, ox + 12, y + 14, 14, '#fff', 'left', false);
     });
     this.text(editingNick ? d.typeName : d.editHint, ox + 12, oy + 236, 9, '#789', 'left', false);

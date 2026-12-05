@@ -128,6 +128,14 @@ class Game {
       const id = this.hud.hitAt(((e.clientX - r.left) / r.width) * this.hud.w, ((e.clientY - r.top) / r.height) * this.hud.h);
       if (id) this.onTap(id);
     });
+    // mouse: show a hand over anything clickable
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = this.hudCanvas.getBoundingClientRect();
+      const id = this.state === 'race' && !this.paused ? null
+        : this.hud.hitAt(((e.clientX - r.left) / r.width) * this.hud.w, ((e.clientY - r.top) / r.height) * this.hud.h);
+      document.body.style.cursor = id && id !== 'title' && id !== 'results' ? 'pointer' : '';
+    });
     // new language -> new plate for the player (and a rival swap) while in the menus
     onLang(() => { if (this.state === 'title' || this.state === 'select') this.buildRacers(); });
     this.nickInput.value = this.nickname;
