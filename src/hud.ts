@@ -293,7 +293,7 @@ export class Hud {
       if (i === 2) val = `${laps}`;
       if (i === 3) val = editingNick ? `${nick}${Math.floor(t * 3) % 2 ? '_' : ' '}` : nick || localName(defaultNick);
       if (i === 4) val = lang().name;
-      if (i === 5) val = sel ? `> ${d.go} <` : '';
+
       if (i === 1) {
         spec.colors.forEach((c, k) => {
           this.ctx.fillStyle = k === colorIdx ? '#fff' : '#223';
@@ -311,6 +311,12 @@ export class Hud {
           this.hit(bx - 6, y - 4, 36, 36, `row:${i}:${dir}`);
         }
         this.text(val, ox + 105, y + 14, val.length > 14 ? 11 : 14, '#fff', 'center', false);
+      } else if (i === 5) {
+        // always-visible START button: tap / click starts the race
+        const pulse = 0.75 + 0.25 * Math.sin(t * 5);
+        this.ctx.fillStyle = sel ? `rgba(255,210,58,${pulse})` : 'rgba(70,200,110,0.85)';
+        this.ctx.fillRect(ox + 60, y + 10, 140, 22);
+        this.text(`▶ ${d.go}`, ox + 130, y + 13, 14, '#111', 'center', false);
       } else this.text(val, ox + 12, y + 14, 14, '#fff', 'left', false);
     });
     this.text(editingNick ? d.typeName : d.editHint, ox + 12, oy + 236, 9, '#789', 'left', false);
