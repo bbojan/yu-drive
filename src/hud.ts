@@ -744,6 +744,7 @@ export class Hud {
     // turbo tank
     const bx = cx - 150, by = cy + 52;
     this.text('TURBO', bx, by - 13, 9, o.boosting ? '#ff9a2a' : '#9cf', 'left', false);
+    this.hit(bx - 8, by - 20, 52, 30, 'trip'); // easter egg, same as typing Y U
     c.fillStyle = 'rgba(8,14,30,0.6)';
     c.fillRect(bx, by, 84, 7);
     const segs = Math.round(clamp(o.turbo, 0, 1) * 12);

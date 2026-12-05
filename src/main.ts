@@ -140,11 +140,14 @@ class Game {
     // menus react to direct taps / clicks on their items
     window.addEventListener('pointerdown', (e) => {
       const t = e.target as HTMLElement | null;
-      if (t?.closest('#radio, #touch')) return;
-      if (this.state === 'race' && !this.paused) return;
-      if (this.state === 'countdown' || this.state === 'loading') return;
+      if (t?.closest('#radio')) return;
       const r = this.hudCanvas.getBoundingClientRect();
       const id = this.hud.hitAt(((e.clientX - r.left) / r.width) * this.hud.w, ((e.clientY - r.top) / r.height) * this.hud.h);
+      // the TURBO label on the gauges works mid-race too, even over the touch sticks
+      if (id === 'trip') { this.input.tripRequested = true; return; }
+      if (t?.closest('#touch')) return;
+      if (this.state === 'race' && !this.paused) return;
+      if (this.state === 'countdown' || this.state === 'loading') return;
       if (id) this.onTap(id);
     });
     // mouse: show a hand over anything clickable
