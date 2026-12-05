@@ -245,6 +245,7 @@ export class Hud {
 
   race(o: {
     pos: number; total: number; lap: number; laps: number; time: number; lapTime: number; best: number | null; last: number | null;
+    turbo: number; boosting: boolean;
     kmh: number; rpm: number; redline: number; gear: number; reversing: boolean;
     cars: { x: number; z: number; color: number[]; player: boolean }[];
     wrongWay: boolean; wet: number; message: string | null; messageT: number; camName: string | null;
@@ -294,6 +295,16 @@ export class Hud {
     this.text(o.reversing ? 'R' : `${o.gear}`, cx, cy + 12, 20, '#ffd23a', 'center', false);
     this.text(`${Math.round(o.kmh)}`, cx - 70, H - 46, 32, '#fff', 'right');
     this.text('km/h', cx - 68, H - 30, 11, '#9cf');
+    // turbo tank
+    const bx = cx - 150, by = H - 18;
+    this.text('TURBO', bx, by - 13, 9, o.boosting ? '#ff9a2a' : '#9cf', 'left', false);
+    c.fillStyle = 'rgba(8,14,30,0.6)';
+    c.fillRect(bx, by, 84, 7);
+    const segs = Math.round(clamp(o.turbo, 0, 1) * 12);
+    for (let i = 0; i < segs; i++) {
+      c.fillStyle = o.boosting && Math.floor(o.time * 16) % 2 ? '#fff2a0' : i < 8 ? '#ff7a1a' : '#ffd23a';
+      c.fillRect(bx + 1 + i * 7, by + 1, 5, 5);
+    }
 
     // minimap
     const mx = 14, my = H - 118;

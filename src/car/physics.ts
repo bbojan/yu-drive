@@ -9,6 +9,7 @@ export interface Controls {
   throttle: number;  // 0..1
   brake: number;     // 0..1
   handbrake: boolean;
+  turbo?: boolean;   // boost while held, drains the turbo tank
 }
 
 /**
@@ -50,6 +51,10 @@ export class CarPhysics {
   lat = 0;
   wet = 0;
   reversing = false;
+  turbo = 1;          // tank 0..1: ~5 s of boost, refills in ~20 s
+  boosting = false;
+  powerMul = 1;       // AI catch-up (rubber band)
+  gripMul = 1;
   controls: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: false };
 
   constructor(spec: CarSpec) {
@@ -67,6 +72,7 @@ export class CarPhysics {
     this.yawRate = 0;
     this.gear = 1;
     this.rpm = this.spec.idle;
+    this.turbo = 1;
     this.trackIdx = ((idx % track.count) + track.count) % track.count;
     this.lat = lat;
   }
@@ -94,7 +100,7 @@ export class CarPhysics {
     const absLat = Math.abs(L.lat);
     const gravel = absLat > HALF_WIDTH - 0.2 ? 1 : 0;
     this.onGravel = lerp(this.onGravel, gravel, 0.2);
-    let mu = sp.grip * (gravel ? 0.7 : L.grip);
+    let mu = sp.grip * this.gripMul * (gravel ? 0.7 : L.grip);
 
     // --- geometry / loads
     const wb = sp.wheelbase;
@@ -130,14 +136,18 @@ export class CarPhysics {
     if (!this.reversing && c.brake > 0.5 && c.throttle < 0.1 && u < 0.5 && u > -0.5) this.reversing = true;
     if (this.reversing && (c.throttle > 0.1 || u > 1)) this.reversing = false;
 
+    this.boosting = !!c.turbo && this.turbo > 0.01 && c.throttle > 0.3 && !this.reversing;
+    if (this.boosting) this.turbo = Math.max(0, this.turbo - dt / 5);
+    else this.turbo = Math.min(1, this.turbo + dt / 20);
     const rpmN = this.rpm / sp.redline;
     const powerFrac = rpmN < 0.82 ? Math.sin((Math.PI / 2) * Math.min(1, (rpmN + 0.08) / 0.9)) : 1 - (rpmN - 0.82) * 1.4;
     const omegaE = Math.max((this.rpm * 2 * Math.PI) / 60, 50);
-    const torque = (sp.power * 1000 * clamp(powerFrac, 0.25, 1)) / omegaE;
+    const torque = (sp.power * this.powerMul * 1000 * clamp(powerFrac, 0.25, 1)) / omegaE;
     let drive = 0;
     if (this.shiftTimer <= 0) {
       const thr = this.reversing ? c.brake : c.throttle;
       drive = (thr * torque * gearRatio * sp.final * 0.88) / sp.wheelR;
+      if (this.boosting) drive *= 1.6;
       if (this.reversing) drive = -Math.min(drive, m * 2.5);
       if (this.rpm >= sp.redline * 1.0 && !this.reversing) drive *= 0.2; // limiter
     }

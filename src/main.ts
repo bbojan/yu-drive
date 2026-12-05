@@ -463,11 +463,24 @@ class Game {
     this.updateCamera(dt, actions);
     this.updateAudio(pc_);
 
-    // rubber band the field gently around the player
+    // Arcade rubber band: keep the pack around the player. Cars behind get
+    // extra power, grip and turbo; cars ahead ease off. Unfair on purpose.
     for (const r of this.racers) {
-      if (!r.ai || r.isPlayer) continue;
-      const gap = r.progress - this.player.progress;
-      r.ai.rubber = 1 - clamp(gap / 400, -0.06, 0.06);
+      if (!r.ai || r.isPlayer || r.finish != null) continue;
+      const gap = r.progress - this.player.progress; // + = ahead of the player
+      if (gap < 0) {
+        const k = clamp(-gap / 100, 0, 1);
+        r.ai.rubber = 1 + 0.14 * k;
+        r.phys.powerMul = 1 + 0.7 * k;
+        r.phys.gripMul = 1 + 0.12 * k;
+        r.ai.chase = gap < -30;
+      } else {
+        const k = clamp((gap - 8) / 90, 0, 1);
+        r.ai.rubber = 1 - 0.25 * k;
+        r.phys.powerMul = 1 - 0.5 * k;
+        r.phys.gripMul = 1;
+        r.ai.chase = false;
+      }
     }
 
     const done = this.racers.filter((r) => r.finish != null).length;
@@ -628,6 +641,16 @@ class Game {
   private emitFx(r: Racer, dt: number) {
     const p = r.phys;
     const sp = Math.abs(p.speed);
+    if (p.boosting) {
+      // turbo: exhaust flames + blue-grey smoke from the tail pipe
+      const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), back = p.spec.shape.L * 0.5 + 0.1;
+      const ex = p.x - fx * back - fz * 0.3, ez = p.z - fz * back + fx * 0.3;
+      for (let k = 0; k < 2; k++) {
+        const hot = Math.random() < 0.6;
+        this.particles.emit(ex, p.y + 0.28, ez, p.vx * 0.7 - fx * 3, 0.3, p.vz * 0.7 - fz * 3, hot ? 0.35 : 0.6, hot ? 0.12 : 0.5, hot ? 0.6 : 1.8,
+          hot ? [1.0, 0.55 + Math.random() * 0.3, 0.15, 0.9] : [0.45, 0.48, 0.55, 0.35]);
+      }
+    }
     if (sp < 3 || p.airborne) return;
     const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
     const rearX = p.x - fx * p.spec.wheelbase * 0.5, rearZ = p.z - fz * p.spec.wheelbase * 0.5;
@@ -705,7 +728,7 @@ class Game {
       cam.lookAt(this.camLook);
     }
     this.shake = Math.max(0, this.shake - dt * 2.5);
-    cam.camera!.fov = lerp(cam.camera!.fov, 58 + clamp(sp, 0, 50) * 0.22, Math.min(1, dt * 3));
+    cam.camera!.fov = lerp(cam.camera!.fov, 58 + clamp(sp, 0, 50) * 0.22 + (p.boosting ? 7 : 0), Math.min(1, dt * 3));
     if (this.camNameT > 0) this.camNameT -= dt;
   }
 
@@ -741,6 +764,7 @@ class Game {
     this.hud.race({
       pos, total: this.racers.length, lap: clamp(p.maxLap + 1, 1, this.laps), laps: this.laps,
       time: this.raceTime, lapTime: this.state === 'race' && p.finish == null ? this.raceTime - p.lapStart : 0, best: p.best, last: p.last,
+      turbo: p.phys.turbo, boosting: p.phys.boosting,
       kmh: p.phys.speedKmh, rpm: p.phys.rpm, redline: p.spec.redline, gear: p.phys.gear, reversing: p.phys.reversing,
       cars: this.racers.map((r) => ({ x: r.phys.x, z: r.phys.z, color: r.color, player: r.isPlayer })),
       wrongWay: p.wrongTime > 1.2, wet: this.r.rain,

@@ -16,6 +16,8 @@ export class AIDriver {
   private recoverTime = 0;
   private wobble = Math.random() * 100;
   rubber = 1;
+  /** set by the race when this car is well behind the player: use the turbo on straights */
+  chase = false;
 
   constructor(skill: number, aggression: number) {
     this.skill = skill;
@@ -82,6 +84,7 @@ export class AIDriver {
     // ease off when sliding a lot
     if (Math.abs(me.slipRear) > 0.22) throttle *= 0.5;
     if (Math.abs(steer) > 0.9 && Math.abs(u) > 18) throttle *= 0.7;
-    return { steer, throttle, brake, handbrake: false };
+    const turbo = this.chase && me.turbo > 0.05 && Math.abs(steer) < 0.25 && vt > u + 2 && throttle > 0.9;
+    return { steer, throttle, brake, handbrake: false, turbo };
   }
 }

@@ -91,6 +91,7 @@ export class Input {
     let throttle = up ? 1 : 0;
     let brake = down ? 1 : 0;
     let handbrake = k.has(' ');
+    let turbo = k.has('shift');
 
     const p = this.pad();
     if (p) {
@@ -107,9 +108,10 @@ export class Input {
         throttle = Math.max(rt, up ? 1 : 0);
         brake = Math.max(lt, p.buttons[2]?.pressed ? 1 : 0, down ? 1 : 0);
         handbrake = handbrake || !!p.buttons[0]?.pressed || !!p.buttons[5]?.pressed;
+        turbo = turbo || !!p.buttons[1]?.pressed;
       }
     }
-    return { steer: clamp(steer, -1, 1), throttle, brake, handbrake };
+    return { steer: clamp(steer, -1, 1), throttle, brake, handbrake, turbo };
   }
 
   rumble(strong: number, weak: number, ms: number) {
