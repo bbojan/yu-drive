@@ -6,9 +6,9 @@ saved in `localStorage` (`yudrive.lang`). **Serbian (Cyrillic)** is the default.
 Each language shows its flag above its plate code (Italiano shows the Italian flag and
 English the British one).
 
-The language also sets the **player's licence-plate code** (English drives with MK). The rival who
-would carry the same code sits that race out, so all 8 plates on the grid are
-different.
+The language also sets the **player's licence-plate code** (English drives with the old YU code). The rival who
+would carry the same code, or the same name, sits that race out, so all 8 plates on
+the grid are different.
 
 | Plate | Language            | Script   | Rival driver |
 |-------|---------------------|----------|--------------|
@@ -20,7 +20,7 @@ different.
 | MN    | Crnogorski          | Latin    | MILO         |
 | I     | Italiano            | Latin    | BRUNO        |
 | SR    | Srpski, latinica (Belgrade) | Latin | BRANKO  |
-| MK    | English             | Latin    | (GOCE sits out) |
+| YU    | English             | Latin    | GOCE (rival GOCE sits out) |
 
 All menu text, HUD labels, in-race messages, car descriptions, radio status
 text and the control hints are translated. In Cyrillic languages, car

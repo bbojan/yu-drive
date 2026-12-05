@@ -298,7 +298,9 @@ class Game {
     const R = rng(Math.floor(Math.random() * 1e9));
     const others = CARS.map((_, i) => i).filter((i) => i !== this.carIdx);
     others.sort(() => R() - 0.5);
-    const drivers = AI_DRIVERS.filter(([p]) => p !== lang().plate).sort(() => R() - 0.5);
+    const me = this.playerName.toUpperCase();
+    // no rival shares the player's plate code or name (8 drivers for 7 seats)
+    const drivers = AI_DRIVERS.filter(([p, n]) => p !== lang().plate && n !== me).sort(() => R() - 0.5);
     others.forEach((ci, k) => {
       const spec = CARS[ci];
       const col = spec.colors[0]; // each model in its signature factory colour

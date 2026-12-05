@@ -17,7 +17,7 @@ export const LANGS: Lang[] = [
   { id: 'cnr', plate: 'MN', name: 'CRNOGORSKI', cyr: false },
   { id: 'it', plate: 'I', name: 'ITALIANO', cyr: false },
   { id: 'srl', plate: 'SR', name: 'SRPSKI (LATINICA)', cyr: false },
-  { id: 'en', plate: 'MK', name: 'ENGLISH', cyr: false },
+  { id: 'en', plate: 'YU', name: 'ENGLISH', cyr: false },
 ];
 
 type Dict = {
