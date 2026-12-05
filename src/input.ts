@@ -14,6 +14,9 @@ export class Input {
   private padPrev: boolean[] = [];
   private kSteer = 0;
   typing = false; // suppress game keys while a text field has focus
+  /** Set when Y then U is typed; the game clears it when it starts the effect. */
+  tripRequested = false;
+  private yAt = 0;
   lastDevice: 'keyboard' | 'gamepad' | 'touch' = 'keyboard';
   touch: TouchControls;
 
@@ -28,6 +31,10 @@ export class Input {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
       this.lastDevice = 'keyboard';
       if (!e.repeat) {
+        // easter egg: Y then U (within a second) starts the "trip"
+        const lk = e.key.toLowerCase();
+        if (lk === 'u' && performance.now() - this.yAt < 1000) this.tripRequested = true;
+        this.yAt = lk === 'y' ? performance.now() : 0;
         const map: Record<string, MenuAction> = {
           ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down',
           ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right',

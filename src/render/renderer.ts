@@ -34,6 +34,8 @@ export class Renderer {
   interlace = 0.55;
   scanlines = 0.5;
   fade = 1;
+  /** Y-U easter egg strength 0..1 (set by the game each frame). */
+  trip = 0;
   // weather state (0 = dry sun, 1 = full rain)
   rain = 0;
   /** Player headlight (night stages): position and unit direction. */
@@ -167,6 +169,8 @@ export class Renderer {
     scope.resolve('u_fogDensity').setValue(lerp(1 / L.fogDist, 1 / L.fogDistWet, r));
     scope.resolve('u_ambientTint').setValue(mixv(L.tint, L.wetTint));
     scope.resolve('u_time').setValue(time);
+    scope.resolve('u_trip').setValue(this.trip);
+    scope.resolve('u_tripT').setValue(time % 1000);
     scope.resolve('u_rain').setValue(r);
     scope.resolve('u_rainAmt').setValue(st.rainAmount);
     scope.resolve('u_snow').setValue(st.weather === 'snow' ? 1 : 0);

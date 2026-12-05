@@ -110,6 +110,9 @@ Turbo adds 60% drive while held. The tank lasts about 5 s and refills in about
 - **Anthem button**: the emblem at the top right of the title screen plays
   "Hej, Slaveni", synthesised in the browser (no recording). The radio
   pauses while it plays and comes back when it ends. Press it again to stop.
+- **Easter egg**: type Y then U for six psychedelic seconds. The world waves,
+  textures swim, rainbow rings roll out, and the picture swirls with ghost trails.
+- The nickname is remembered in the browser.
 - **Arcade rubber band**: the pack always stays close to you. Cars behind you
   get extra power and grip and use turbo on straights; cars ahead ease off.
   This is unfair on purpose, so every lap is a fight.

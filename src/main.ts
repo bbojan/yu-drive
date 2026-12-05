@@ -32,6 +32,8 @@ const AI_DRIVERS: [string, string][] = [
   ['SR', 'BRANKO'],  // Belgrade
 ];
 const DT = 1 / 120;
+/** 0..1 smoothstep, clamped. */
+const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 
 interface Racer {
   spec: CarSpec;
@@ -75,6 +77,7 @@ class Game {
   radio = new Radio();
   anthem = new Anthem();
   private radioBeforeAnthem = false;
+  private tripStart = -99;
   hud: Hud;
   hudCanvas: HTMLCanvasElement;
   nickInput: HTMLInputElement;
@@ -89,7 +92,8 @@ class Game {
   carIdx = 0;
   colorIdx = 0;
   selRow = 0;
-  nickname = ''; // empty = the chosen country's default name (see playerName)
+  // empty = the chosen country's default name (see playerName); remembered per browser
+  nickname = (() => { try { return localStorage.getItem('yudrive.nick') ?? ''; } catch { return ''; } })();
   editingNick = false;
   paused = false;
   pauseSel = 0;
@@ -353,6 +357,10 @@ class Game {
     this.stateTime += dt;
     this.input.poll();
     this.radio.pollPad();
+    // Y-U easter egg: 6 s of trippy world, faded in and out
+    if (this.input.tripRequested) { this.input.tripRequested = false; this.tripStart = this.time; }
+    const te = this.time - this.tripStart;
+    this.r.trip = te >= 0 && te < 6 ? smooth(te / 1.2) * (1 - smooth((te - 4.4) / 1.6)) : 0;
     // radio switched on by hand during the anthem: the radio wins
     if (this.anthem.playing && this.radio.playing) { this.anthem.stop(); this.radioBeforeAnthem = false; }
     const actions = this.input.consume();
@@ -474,6 +482,7 @@ class Game {
     this.editingNick = false;
     this.input.typing = false;
     this.nickname = this.nickname.trim();
+    try { localStorage.setItem('yudrive.nick', this.nickname); } catch { /* private mode */ }
     this.nickInput.blur();
     this.refreshPlayerCar();
   }

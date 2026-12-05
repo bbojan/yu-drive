@@ -664,7 +664,6 @@ export class Hud {
         if (i === 4) {
           const sp = currentPlate();
           this.drawPlate(sp ? plateLabel(sp) : `${lang().plate} - ${localName(nick || defaultNick)}`.toUpperCase().slice(0, 14), ox + 40, y + 12, 130, 18, sp ? PLATE_COLORS[sp.style] : undefined);
-          if (!sp) this.text(PT().normal, ox + 105, y + 31, 7, '#789', 'center', false);
         } else this.text(val, ox + 105, y + 14, val.length > 14 ? 11 : 14, '#fff', 'center', false);
       } else if (i === 6) {
         // always-visible START button: tap / click starts the race
