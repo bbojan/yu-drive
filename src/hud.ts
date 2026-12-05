@@ -681,7 +681,7 @@ export class Hud {
 
   race(o: {
     pos: number; total: number; lap: number; laps: number; time: number; lapTime: number; best: number | null; last: number | null;
-    turbo: number; boosting: boolean;
+    turbo: number; boosting: boolean; trip?: number;
     kmh: number; rpm: number; redline: number; gear: number; reversing: boolean;
     cars: { x: number; z: number; color: number[]; player: boolean }[];
     wrongWay: boolean; wet: number; snow?: boolean; message: string | null; messageT: number; camName: string | null;
@@ -743,8 +743,15 @@ export class Hud {
     this.text('km/h', cx - 68, cy + 40, 11, '#9cf');
     // turbo tank
     const bx = cx - 150, by = cy + 52;
-    this.text('TURBO', bx, by - 13, 9, o.boosting ? '#ff9a2a' : '#9cf', 'left', false);
-    this.hit(bx - 8, by - 20, 52, 30, 'trip'); // easter egg, same as typing Y U
+    // the TURBO label is a small toggle button (easter egg, same as typing Y U)
+    const trip = o.trip ?? 0;
+    c.fillStyle = trip > 0 ? `rgba(${Math.round(128 + 127 * Math.sin(o.time * 5))},60,${Math.round(128 + 127 * Math.cos(o.time * 4))},0.55)` : 'rgba(8,14,30,0.6)';
+    c.fillRect(bx - 10, by - 17, 35, 14);
+    c.strokeStyle = trip > 0 ? '#ffd23a' : 'rgba(150,200,255,0.75)';
+    c.lineWidth = 1;
+    c.strokeRect(bx - 9.5, by - 16.5, 34, 13);
+    this.text('TURBO', bx + 7.5, by - 14, 9, trip > 0 ? '#fff' : o.boosting ? '#ff9a2a' : '#9cf', 'center', false);
+    this.hit(bx - 16, by - 22, 46, 30, 'trip');
     c.fillStyle = 'rgba(8,14,30,0.6)';
     c.fillRect(bx, by, 84, 7);
     const segs = Math.round(clamp(o.turbo, 0, 1) * 12);

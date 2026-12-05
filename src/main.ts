@@ -78,6 +78,7 @@ class Game {
   anthem = new Anthem();
   private radioBeforeAnthem = false;
   private tripStart = -99;
+  private tripEnd = -99;
   hud: Hud;
   hudCanvas: HTMLCanvasElement;
   nickInput: HTMLInputElement;
@@ -154,8 +155,8 @@ class Game {
     window.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
       const r = this.hudCanvas.getBoundingClientRect();
-      const id = this.state === 'race' && !this.paused ? null
-        : this.hud.hitAt(((e.clientX - r.left) / r.width) * this.hud.w, ((e.clientY - r.top) / r.height) * this.hud.h);
+      let id = this.hud.hitAt(((e.clientX - r.left) / r.width) * this.hud.w, ((e.clientY - r.top) / r.height) * this.hud.h);
+      if (this.state === 'race' && !this.paused && id !== 'trip') id = null; // mid-race only the TURBO label is a button
       document.body.style.cursor = id && id !== 'title' && id !== 'results' ? 'pointer' : '';
     });
     // new language -> new plate for the player (and a rival swap) while in the menus
@@ -360,10 +361,15 @@ class Game {
     this.stateTime += dt;
     this.input.poll();
     this.radio.pollPad();
-    // Y-U easter egg: 6 s of trippy world, faded in and out
-    if (this.input.tripRequested) { this.input.tripRequested = false; this.tripStart = this.time; }
-    const te = this.time - this.tripStart;
-    this.r.trip = te >= 0 && te < 6 ? smooth(te / 1.2) * (1 - smooth((te - 4.4) / 1.6)) : 0;
+    // Y-U / TURBO-label easter egg: 10 s of trippy world, faded in and out; asking
+    // again while it runs fades it out early (a toggle)
+    if (this.input.tripRequested) {
+      this.input.tripRequested = false;
+      if (this.r.trip > 0 && this.tripEnd - this.time > 1.6) this.tripEnd = this.time + 1.2;
+      else { this.tripStart = this.time; this.tripEnd = this.time + 10; }
+    }
+    const tt = this.time;
+    this.r.trip = tt >= this.tripStart && tt < this.tripEnd ? smooth((tt - this.tripStart) / 1.2) * smooth((this.tripEnd - tt) / 1.6) : 0;
     // radio switched on by hand during the anthem: the radio wins
     if (this.anthem.playing && this.radio.playing) { this.anthem.stop(); this.radioBeforeAnthem = false; }
     const actions = this.input.consume();
@@ -968,7 +974,7 @@ class Game {
     this.hud.race({
       pos, total: this.racers.length, lap: clamp(p.maxLap + 1, 1, this.laps), laps: this.laps,
       time: this.raceTime, lapTime: this.state === 'race' && p.finish == null ? this.raceTime - p.lapStart : 0, best: p.best, last: p.last,
-      turbo: p.phys.turbo, boosting: p.phys.boosting,
+      turbo: p.phys.turbo, boosting: p.phys.boosting, trip: this.r.trip,
       kmh: p.phys.speedKmh, rpm: p.phys.rpm, redline: p.spec.redline, gear: p.phys.gear, reversing: p.phys.reversing,
       cars: this.racers.map((r) => ({ x: r.phys.x, z: r.phys.z, color: r.color, player: r.isPlayer })),
       wrongWay: p.wrongTime > 1.2, wet: this.r.rain, snow: stage().weather === 'snow',
