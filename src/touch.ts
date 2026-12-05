@@ -25,6 +25,15 @@ const CSS = `
   border: 2px solid #0a0a0a; background: rgba(28,28,34,0.7); color: #ffd23a; font: bold 12px "Courier New", monospace;
   display: grid; place-items: center; box-shadow: inset 0 0 0 2px rgba(255,210,58,0.6); }
 #touch .btn.down { background: rgba(255,210,58,0.85); color: #111; }
+/* buttons never overlap the sticks or the HUD (tacho, turbo, lap panel) */
+#touch .b-cam, #touch .b-pause { width: 44px; height: 44px; top: 90px; }
+#touch .b-pause { right: 16px; } #touch .b-cam { right: 68px; }
+#touch .b-turbo { right: 190px; bottom: 112px; }
+#touch .b-hb { right: 190px; bottom: 36px; }
+@media (orientation: portrait) {
+  #touch .b-turbo { right: 72px; bottom: 196px; }
+  #touch .b-hb { right: 72px; bottom: 270px; }
+}
 #touch .race { display: none; }
 #touch.race .race { display: block; }
 `;
@@ -60,7 +69,7 @@ export class TouchControls {
     for (const side of ['l', 'r'] as const) race.appendChild(this.makeZone(side));
     const btn = (label: string, css: string, down: () => void, up?: () => void) => {
       const b = document.createElement('div');
-      b.className = 'btn';
+      b.className = `btn b-${label === 'II' ? 'pause' : label.toLowerCase()}`;
       b.textContent = label;
       b.style.cssText = css;
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('down'); try { b.setPointerCapture(e.pointerId); } catch { /* synthetic */ } down(); });
@@ -70,10 +79,10 @@ export class TouchControls {
       return b;
     };
     race.append(
-      btn('TURBO', 'right: 18px; bottom: 64%;', () => (this.turbo = true), () => (this.turbo = false)),
-      btn('HB', 'right: 92px; bottom: 64%;', () => (this.handbrake = true), () => (this.handbrake = false)),
-      btn('CAM', 'left: calc(50% + 6px); top: 8px; width: 44px; height: 44px;', () => this.push('camera')),
-      btn('II', 'left: calc(50% - 50px); top: 8px; width: 44px; height: 44px;', () => this.push('pause')),
+      btn('TURBO', '', () => (this.turbo = true), () => (this.turbo = false)),
+      btn('HB', '', () => (this.handbrake = true), () => (this.handbrake = false)),
+      btn('CAM', '', () => this.push('camera')),
+      btn('II', '', () => this.push('pause')),
     );
     this.root.append(race);
     document.addEventListener('gesturestart', (e) => e.preventDefault());

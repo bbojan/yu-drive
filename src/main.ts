@@ -309,6 +309,7 @@ class Game {
     this.r.resize();
     // HUD: 448 lines on landscape; portrait gets a 400-wide, tall canvas
     const ar = this.r.aspect;
+    this.hud.cssScale = this.hud.w / Math.max(1, this.hudCanvas.clientWidth);
     this.hud.resize(ar >= 1 ? Math.round(448 * ar) : 400, ar >= 1 ? 448 : Math.round(400 / ar));
     this.hud.clear();
 

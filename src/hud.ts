@@ -61,6 +61,8 @@ export class Hud {
   /** Clickable / tappable regions of the last drawn menu (later = on top). */
   hits: { x: number; y: number; w: number; h: number; id: string }[] = [];
   touchLayout = false;
+  /** HUD units per CSS pixel (to keep clear of the DOM touch controls). */
+  cssScale = 1;
 
   clear() {
     this.ctx.clearRect(0, 0, this.w, this.h);
@@ -195,20 +197,35 @@ export class Hud {
     this.text(`< ${lang().name} >`, cx, y + 38, 14, '#ffd23a', 'center');
   }
 
+  /** Single line shrunk to fit the canvas width (long control hints, narrow screens). */
+  fitText(t: string, x: number, y: number, size: number, color: string) {
+    this.ctx.font = `bold ${size}px "Courier New", monospace`;
+    const w = this.ctx.measureText(t).width;
+    this.text(t, x, y, Math.max(6, Math.min(size, Math.floor((size * (this.w - 12)) / w))), color, 'center');
+  }
+
+  get portrait() {
+    return this.h > this.w;
+  }
+
   title(t: number, padHint: boolean, touch = false) {
     const cx = this.w / 2;
     this.ctx.fillStyle = 'rgba(0,0,0,0.25)';
     this.ctx.fillRect(0, 0, this.w, this.h);
-    this.yuLogo(cx, 56, 1);
+    // portrait: move the block down towards the middle of the tall screen
+    const oy = this.portrait ? Math.round((this.h - 448) * 0.3) : 0;
+    this.yuLogo(cx, 56 + oy, 1);
     const d = T();
     this.hit(0, 0, this.w, this.h, 'title');
-    this.text(`${d.stage}: VODNO FOREST`, cx, 196, 13, '#cfe0ff', 'center');
-    this.text(d.place, cx, 214, 11, '#9ab', 'center');
+    this.text(`${d.stage}: VODNO FOREST`, cx, 196 + oy, 13, '#cfe0ff', 'center');
+    this.text(d.place, cx, 214 + oy, 11, '#9ab', 'center');
     this.text(`${d.credit} BOJAN BOZINOVSKI - BUSH`, cx, this.h - 62, 11, '#ffd23a', 'center');
-    if (Math.floor(t * 2) % 2 === 0) this.text(padHint ? d.pressPad : touch ? d.pressEnter.replace(/ENTER|INVIO/, 'OK') : d.pressEnter, cx, 312, 18, '#fff', 'center');
-    this.langBar(cx, 232, t);
-    this.text(d.keys, cx, this.h - 40, 9, '#9ab', 'center');
-    this.text(d.pad, cx, this.h - 26, 9, '#9ab', 'center');
+    if (Math.floor(t * 2) % 2 === 0) this.text(padHint ? d.pressPad : touch ? d.pressEnter.replace(/ENTER|INVIO/, 'OK') : d.pressEnter, cx, 312 + oy, 18, '#fff', 'center');
+    this.langBar(cx, 232 + oy, t);
+    if (!touch) {
+      this.fitText(d.keys, cx, this.h - 40, 9, '#9ab');
+      this.fitText(d.pad, cx, this.h - 26, 9, '#9ab');
+    }
   }
 
   select(carIdx: number, colorIdx: number, row: number, laps: number, nick: string, editingNick: boolean, t: number) {
@@ -219,8 +236,9 @@ export class Hud {
     this.panel(16, 40, 54, 18, 0.6);
     this.text('◀ ESC', 22, 43, 11, '#cfe0ff', 'left', false);
     this.hit(10, 34, 70, 30, 'back');
-    // left panel: stats
-    const px = 16, py = 64;
+    // left panel: stats (portrait: both panels stacked under the car)
+    const narrow = W < 470;
+    const px = narrow ? Math.round(W / 2 - 105) : 16, py = narrow ? Math.max(64, this.h - 560) : 64;
     this.panel(px, py, 210, 236);
     this.text(localName(spec.name), px + 10, py + 8, 18, '#ffd23a');
     this.text(`${localName(spec.origin)}  ${spec.drive}`, px + 10, py + 30, 11, '#9cf');
@@ -254,7 +272,7 @@ export class Hud {
     this.text(`${carIdx + 1} / ${CARS.length}`, px + 10, py + 214, 10, '#789');
 
     // right panel: options
-    const ox = W - 226, oy = 64;
+    const ox = narrow ? px : W - 226, oy = narrow ? py + 244 : 64;
     this.panel(ox, oy, 210, 252);
     const rows = d.rows;
     rows.forEach((r, i) => {
@@ -311,9 +329,18 @@ export class Hud {
     this.text(`${pad(d.lap)}${fmt(o.lapTime)}`, tx + 8, 45, 11, '#dfe', 'left', false);
     this.text(`${pad(d.best)}${fmt(o.best)}`, tx + 8, 58, 11, '#ffd23a', 'left', false);
 
-    // tacho (bottom right)
-    // with touch sticks in both bottom corners the tacho moves to the centre
-    const cx = this.touchLayout ? W / 2 + 70 : W - 74, cy = H - 70, R = 52;
+    // Gauge cluster (turbo bar | speed | tacho) spans cx-150 .. cx+58, cy-58 .. cy+60.
+    // Touch: sticks sit in the bottom corners (178 css px tall, 190 wide incl.
+    // margin), so the cluster goes between them, or above the left stick if
+    // the screen is too narrow (portrait phones).
+    let cx = W - 74, cy = H - 70;
+    if (this.touchLayout) {
+      const k = this.cssScale;
+      const left = 192 * k, right = W - 258 * k; // left stick | turbo/HB buttons
+      if (right - left >= 212) { cx = (left + right) / 2 + 46; cy = H - 66; }
+      else { cx = 160; cy = H - 190 * k - 66; }
+    }
+    const R = 52;
     c.fillStyle = 'rgba(8,14,30,0.55)';
     c.beginPath();
     c.arc(cx, cy, R + 6, 0, Math.PI * 2);
@@ -338,10 +365,10 @@ export class Hud {
     c.lineTo(cx + Math.cos(an) * (R - 4), cy + Math.sin(an) * (R - 4));
     c.stroke();
     this.text(o.reversing ? 'R' : `${o.gear}`, cx, cy + 12, 20, '#ffd23a', 'center', false);
-    this.text(`${Math.round(o.kmh)}`, cx - 70, H - 46, 32, '#fff', 'right');
-    this.text('km/h', cx - 68, H - 30, 11, '#9cf');
+    this.text(`${Math.round(o.kmh)}`, cx - 70, cy + 24, 32, '#fff', 'right');
+    this.text('km/h', cx - 68, cy + 40, 11, '#9cf');
     // turbo tank
-    const bx = cx - 150, by = H - 18;
+    const bx = cx - 150, by = cy + 52;
     this.text('TURBO', bx, by - 13, 9, o.boosting ? '#ff9a2a' : '#9cf', 'left', false);
     c.fillStyle = 'rgba(8,14,30,0.6)';
     c.fillRect(bx, by, 84, 7);
@@ -398,8 +425,10 @@ export class Hud {
     this.ctx.fillRect(0, 0, W, this.h);
     this.hit(0, 0, W, this.h, 'results');
     this.logo(T().results, W / 2, 20, 40);
-    const x0 = W / 2 - 230;
-    this.panel(x0, 76, 460, 22 * rows.length + 20);
+    const narrow = W < 480;
+    const pw = narrow ? W - 20 : 460;
+    const x0 = W / 2 - pw / 2;
+    this.panel(x0, 76, pw, 22 * rows.length + 20);
     rows.forEach((r, i) => {
       const y = 86 + i * 22;
       const col = r.isPlayer ? '#ffd23a' : '#e6ecff';
@@ -407,9 +436,16 @@ export class Hud {
       this.ctx.fillRect(x0 + 40, y + 2, 10, 10);
       this.text(`${i + 1}`, x0 + 14, y, 13, col, 'left', false);
       this.text(localName(r.name), x0 + 58, y, 13, col, 'left', false);
-      this.text(localName(r.car), x0 + 190, y, 11, '#9cf', 'left', false);
-      this.text(r.time != null ? fmt(r.time) : 'DNF', x0 + 330, y, 13, col, 'left', false);
-      this.text(fmt(r.best), x0 + 410, y + 2, 9, '#9ab', 'left', false);
+      const time = r.time != null ? fmt(r.time) : 'DNF';
+      if (narrow) {
+        // name + car on one column, time on the right
+        this.text(localName(r.car), x0 + 58, y + 13, 8, '#9cf', 'left', false);
+        this.text(time, x0 + pw - 10, y, 13, col, 'right', false);
+      } else {
+        this.text(localName(r.car), x0 + 190, y, 11, '#9cf', 'left', false);
+        this.text(time, x0 + 330, y, 13, col, 'left', false);
+        this.text(fmt(r.best), x0 + 410, y + 2, 9, '#9ab', 'left', false);
+      }
     });
     if (Math.floor(t * 2) % 2 === 0) this.text(T().again, W / 2, this.h - 40, 12, '#fff', 'center');
   }
