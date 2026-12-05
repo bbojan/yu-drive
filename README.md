@@ -107,6 +107,9 @@ Turbo adds 60% drive while held. The tank lasts about 5 s and refills in about
 - **Car radio** with six Naxi stations. Ex-YU Rock starts on the first
   click or key press. The station name shows under the radio button, and at
   the top centre of the screen when it changes.
+- **Anthem button**: the emblem at the top right of the title screen plays
+  "Hej, Slaveni", synthesised in the browser (no recording). The radio
+  pauses while it plays and comes back when it ends. Press it again to stop.
 - **Arcade rubber band**: the pack always stays close to you. Cars behind you
   get extra power and grip and use turbo on straights; cars ahead ease off.
   This is unfair on purpose, so every lap is a fight.

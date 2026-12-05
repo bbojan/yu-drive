@@ -14,6 +14,7 @@ import { Audio } from './audio';
 import { Hud, RaceRow } from './hud';
 import { clamp, lerp, rng } from './util';
 import { Radio } from './radio';
+import { Anthem } from './anthem';
 import { T, TS, lang, cycleLang, onLang, setLang } from './i18n';
 import { SpecialPlate, currentPlate, cyclePlate, recordRace, PLATE_COLORS, plateLabel } from './plates';
 
@@ -72,6 +73,8 @@ class Game {
   input = new Input();
   audio = new Audio();
   radio = new Radio();
+  anthem = new Anthem();
+  private radioBeforeAnthem = false;
   hud: Hud;
   hudCanvas: HTMLCanvasElement;
   nickInput: HTMLInputElement;
@@ -348,6 +351,8 @@ class Game {
     this.stateTime += dt;
     this.input.poll();
     this.radio.pollPad();
+    // radio switched on by hand during the anthem: the radio wins
+    if (this.anthem.playing && this.radio.playing) { this.anthem.stop(); this.radioBeforeAnthem = false; }
     const actions = this.input.consume();
     this.input.touch.setMode((this.state === 'race' || this.state === 'countdown') && !this.paused ? 'race' : 'menu');
     if (actions.includes('lang')) cycleLang(1);
@@ -390,7 +395,7 @@ class Game {
   private updateTitle(actions: MenuAction[]) {
     // slow fly-over along the circuit
     this.flyOver();
-    this.hud.title(this.time, this.input.lastDevice === 'gamepad', this.input.touch.enabled);
+    this.hud.title(this.time, this.input.lastDevice === 'gamepad', this.input.touch.enabled, this.anthem.playing);
     if (actions.includes('left')) cycleLang(-1);
     if (actions.includes('right')) cycleLang(1);
     if (actions.includes('confirm') || (actions.includes('pause') && this.input.lastDevice === 'gamepad')) {
@@ -476,12 +481,33 @@ class Game {
     return this.nickname.trim() || (AI_DRIVERS.find(([p]) => p === lang().plate)?.[1] ?? 'GOCE');
   }
 
+  /** Play "Hej, Slaveni" with the radio paused, then bring the radio back; a second press stops it. */
+  private toggleAnthem() {
+    this.audio.start();
+    const ctx = this.audio.ctx;
+    if (!ctx) return;
+    if (this.anthem.playing) {
+      this.anthem.stop();
+      if (this.radioBeforeAnthem) this.radio.play();
+      this.radioBeforeAnthem = false;
+      return;
+    }
+    this.radioBeforeAnthem = this.radio.playing;
+    if (this.radio.playing) this.radio.pause();
+    this.radio.toast('HEJ, SLAVENI');
+    this.anthem.play(ctx, this.radio.volume, () => {
+      if (this.radioBeforeAnthem && !this.radio.playing) this.radio.play();
+      this.radioBeforeAnthem = false;
+    });
+  }
+
   private onTap(id: string) {
     const [kind, a, b] = id.split(':');
     const n = Number(a);
     const push = (x: MenuAction) => this.input.push(x);
     switch (kind) {
       case 'title': push('confirm'); break;
+      case 'anthem': this.toggleAnthem(); break;
       case 'stage': this.stagePick = (this.stagePick + n + STAGES.length) % STAGES.length; this.audio.blip(); break;
       case 'stagego': push('confirm'); break;
       case 'stagebtn': push('confirm'); break;

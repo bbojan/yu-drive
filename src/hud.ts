@@ -444,7 +444,101 @@ export class Hud {
     this.hit(bx - 6, by - 6, bw + 12, 42, 'stagego');
   }
 
-  title(t: number, padHint: boolean, touch = false) {
+  /** Simplified state emblem of Yugoslavia (1963-1992): red star over six torches
+   *  joined in one flame, a wreath of wheat and the blue ribbon dated 29 XI 1943. */
+  emblem(cx: number, cy: number, s: number) {
+    const c = this.ctx, k = s / 100;
+    c.save();
+    c.translate(cx, cy);
+    c.scale(k, k);
+    // wheat wreath: grains along two arcs, mirrored
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 11; i++) {
+        const a = Math.PI / 2 + side * (0.25 + i * 0.24);
+        const x = Math.cos(a) * 38, y = Math.sin(a) * 40 - 2;
+        c.save();
+        c.translate(x, y);
+        c.rotate(a + (side * Math.PI) / 2);
+        c.fillStyle = i % 2 ? '#e2b02a' : '#c8901c';
+        c.beginPath();
+        c.ellipse(0, 0, 4.2, 8, 0, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+    }
+    // six torches fanned from the bottom
+    for (let i = 0; i < 6; i++) {
+      const a = (i - 2.5) * 0.2;
+      c.save();
+      c.translate(0, 34);
+      c.rotate(a);
+      c.fillStyle = i % 2 ? '#c4c4c4' : '#e6e6e6';
+      c.fillRect(-2.8, -46, 5.6, 44);
+      c.fillStyle = '#5a4630';
+      c.fillRect(-3.6, -50, 7.2, 6);
+      c.restore();
+    }
+    // one flame over all torches
+    const flame = (w: number, h: number, col: string) => {
+      c.fillStyle = col;
+      c.beginPath();
+      c.moveTo(0, -14 - h);
+      c.bezierCurveTo(w * 0.6, -14 - h * 0.6, w, -16, w * 0.55, -6);
+      c.quadraticCurveTo(0, 0, -w * 0.55, -6);
+      c.bezierCurveTo(-w, -16, -w * 0.6, -14 - h * 0.6, 0, -14 - h);
+      c.fill();
+    };
+    c.save();
+    c.translate(0, -6);
+    flame(24, 24, '#d8261c');
+    flame(15, 15, '#ff8a1c');
+    flame(7, 8, '#ffd84a');
+    c.restore();
+    // red star with a gold rim
+    const star = (r: number, col: string) => {
+      c.fillStyle = col;
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.42 : r;
+        c.lineTo(Math.cos(a) * rr, -48 + Math.sin(a) * rr);
+      }
+      c.closePath();
+      c.fill();
+    };
+    star(13, '#ffd23a');
+    star(10, '#d8261c');
+    // blue ribbon with the date
+    c.fillStyle = '#1f3fa8';
+    c.fillRect(-30, 33, 60, 12);
+    c.beginPath();
+    c.moveTo(-30, 33); c.lineTo(-38, 39); c.lineTo(-30, 45); c.fill();
+    c.beginPath();
+    c.moveTo(30, 33); c.lineTo(38, 39); c.lineTo(30, 45); c.fill();
+    c.fillStyle = '#fff';
+    c.font = 'bold 9px "Courier New", monospace';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('29.XI.1943', 0, 39.5);
+    c.restore();
+  }
+
+  /** Top-right title button that plays the anthem ("Hej, Slaveni"). */
+  anthemButton(t: number, playing: boolean) {
+    const s = 58, x = this.w - s - 18, y = 10;
+    const c = this.ctx;
+    c.fillStyle = 'rgba(8,14,30,0.45)';
+    c.fillRect(x, y, s + 8, s + 24);
+    const pulse = playing ? 0.55 + 0.45 * Math.abs(Math.sin(t * 3)) : 0.45;
+    c.strokeStyle = `rgba(255,210,58,${pulse})`;
+    c.lineWidth = 2;
+    c.strokeRect(x + 1, y + 1, s + 6, s + 22);
+    this.emblem(x + 4 + s / 2, y + 4 + s * 0.58, s);
+    const label = { mk: 'ХИМНА', sr: 'ХИМНА', it: 'INNO', en: 'ANTHEM' }[lang().id] ?? 'HIMNA';
+    this.text(`${playing ? '■' : '♪'} ${label}`, x + 4 + s / 2, y + s + 8, 9, playing ? '#ffd23a' : '#cfe0ff', 'center', false);
+    this.hit(x, y, s + 8, s + 24, 'anthem');
+  }
+
+  title(t: number, padHint: boolean, touch = false, anthem = false) {
     const cx = this.w / 2;
     this.ctx.fillStyle = 'rgba(0,0,0,0.25)';
     this.ctx.fillRect(0, 0, this.w, this.h);
@@ -478,6 +572,7 @@ export class Hud {
     this.text(label, cx, ly + 8, 18, '#fff', 'center');
     this.hit(lx, ly, lw, 34, 'startbtn');
     this.langBar(cx, 232 + oy, t);
+    this.anthemButton(t, anthem);
     if (!touch) {
       this.fitText(d.keys, cx, this.h - 40, 9, '#9ab');
       this.fitText(d.pad, cx, this.h - 26, 9, '#9ab');

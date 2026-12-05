@@ -9,6 +9,7 @@ src/
   i18n.ts          languages, dictionaries, Latin -> Cyrillic for names
   radio.ts         car radio widget (Naxi streams via <audio>)
   audio.ts         WebAudio synthesised engines, skids, rain, impacts
+  anthem.ts        "Hej, Slaveni" synthesised with WebAudio (title-screen emblem button)
   util.ts          math, seeded RNG, noise
   car/
     cars.ts        car specs (physics + detail placement), mesh assembly, wheels, plates
