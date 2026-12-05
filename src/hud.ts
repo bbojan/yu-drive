@@ -465,7 +465,18 @@ export class Hud {
     this.text(`${stageCountry()}  ▶`, cx, 207 + oy, 11, '#ffd23a', 'center');
     this.hit(bx, 186 + oy, bw, 37, 'stagebtn');
     this.text(`${d.credit} BOJAN BOZINOVSKI - BUSH`, cx, this.h - 62, 11, '#ffd23a', 'center');
-    if (Math.floor(t * 2) % 2 === 0) this.text(padHint ? d.pressPad : touch ? d.pressEnter.replace(/ENTER|INVIO/, 'OK') : d.pressEnter, cx, 334 + oy, 18, '#fff', 'center');
+    // start prompt drawn as a see-through button; the frame pulses, the text stays readable
+    const label = padHint ? d.pressPad : touch ? d.pressEnter.replace(/ENTER|INVIO/, 'OK') : d.pressEnter;
+    this.ctx.font = 'bold 18px "Courier New", monospace';
+    const lw = this.ctx.measureText(label).width + 48, lx = cx - lw / 2, ly = 326 + oy;
+    const c = this.ctx, pulse = 0.55 + 0.45 * Math.abs(Math.sin(t * 3));
+    c.fillStyle = 'rgba(8,14,30,0.45)';
+    c.fillRect(lx, ly, lw, 34);
+    c.strokeStyle = `rgba(255,210,58,${pulse})`;
+    c.lineWidth = 2;
+    c.strokeRect(lx + 1, ly + 1, lw - 2, 32);
+    this.text(label, cx, ly + 8, 18, '#fff', 'center');
+    this.hit(lx, ly, lw, 34, 'startbtn');
     this.langBar(cx, 232 + oy, t);
     if (!touch) {
       this.fitText(d.keys, cx, this.h - 40, 9, '#9ab');

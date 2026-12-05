@@ -485,6 +485,7 @@ class Game {
       case 'stage': this.stagePick = (this.stagePick + n + STAGES.length) % STAGES.length; this.audio.blip(); break;
       case 'stagego': push('confirm'); break;
       case 'stagebtn': push('confirm'); break;
+      case 'startbtn': push('confirm'); break;
       case 'results': push('confirm'); break;
       case 'back': push('back'); break;
       case 'lang': setLang(n); this.audio.blip(); break;
