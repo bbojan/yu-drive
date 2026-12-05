@@ -6,10 +6,11 @@ const ATTR_WORLD = { aPosition: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0
 const ADDITIVE = () => new pc.BlendState(true, pc.BLENDEQUATION_ADD, pc.BLENDMODE_ONE, pc.BLENDMODE_ONE, pc.BLENDEQUATION_ADD, pc.BLENDMODE_ZERO, pc.BLENDMODE_ONE);
 const ALPHA_KEEP_DST_A = () => new pc.BlendState(true, pc.BLENDEQUATION_ADD, pc.BLENDMODE_SRC_ALPHA, pc.BLENDMODE_ONE_MINUS_SRC_ALPHA, pc.BLENDEQUATION_ADD, pc.BLENDMODE_ZERO, pc.BLENDMODE_ONE);
 
-export function worldMaterial(tex: pc.Texture, alphaTest = 0, doubleSided = false) {
+export function worldMaterial(tex: pc.Texture, alphaTest = 0, doubleSided = false, emit = 0) {
   const m = new pc.ShaderMaterial({ uniqueName: 'ps2world', vertexGLSL: S.worldVS, fragmentGLSL: S.worldFS, attributes: ATTR_WORLD });
   m.setParameter('u_tex', tex);
   m.setParameter('u_alphaTest', alphaTest);
+  m.setParameter('u_emit', emit);
   m.cull = doubleSided ? pc.CULLFACE_NONE : pc.CULLFACE_BACK;
   m.update();
   return m;
@@ -86,6 +87,23 @@ export function blobMaterial() {
 export function postMaterial() {
   const m = new pc.ShaderMaterial({ uniqueName: 'ps2post', vertexGLSL: S.postVS, fragmentGLSL: S.postFS, attributes: { aPosition: pc.SEMANTIC_POSITION } });
   m.depthTest = false;
+  m.depthWrite = false;
+  m.cull = pc.CULLFACE_NONE;
+  m.update();
+  return m;
+}
+
+export function waterMaterial(ripples: pc.Texture) {
+  const m = new pc.ShaderMaterial({ uniqueName: 'ps2water', vertexGLSL: S.worldVS, fragmentGLSL: S.waterFS, attributes: ATTR_WORLD });
+  m.setParameter('u_tex', ripples);
+  m.cull = pc.CULLFACE_NONE;
+  m.update();
+  return m;
+}
+
+export function glowMaterial() {
+  const m = new pc.ShaderMaterial({ uniqueName: 'ps2glow', vertexGLSL: S.worldVS, fragmentGLSL: S.glowFS, attributes: ATTR_WORLD });
+  m.blendState = ADDITIVE();
   m.depthWrite = false;
   m.cull = pc.CULLFACE_NONE;
   m.update();

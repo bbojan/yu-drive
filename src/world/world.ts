@@ -1,11 +1,16 @@
 import * as pc from 'playcanvas';
 import { MeshBuilder } from '../render/meshBuilder';
-import { Textures } from '../render/textures';
+import { Textures, bannerTexture } from '../render/textures';
 import * as M from '../render/materials';
 import { Track, HALF_WIDTH, SHOULDER, WALL, sunlightAt } from './track';
 import { clamp, fbm, lerp, rng, smoothstep, vnoise } from '../util';
+import { stage } from './stage';
+import { buildScenery } from './scenery';
 
-export const SUN_DIR = new pc.Vec3(0.72, 0.4, 0.32).normalize(); // direction TO the sun
+/** Direction TO the sun (or moon): set from the stage when a World is made. */
+export const SUN_DIR = new pc.Vec3(0.72, 0.4, 0.32).normalize();
+/** Sodium street-lamp colour (night light pools). */
+export const LAMP_RGB = [1.0, 0.72, 0.4];
 
 export interface WorldLayers {
   world: pc.Layer;
@@ -13,33 +18,75 @@ export interface WorldLayers {
   fx: pc.Layer;
 }
 
-/** Height of the natural mountainside before the road is cut in. */
+/** Height of the natural ground before the road is cut in (stage terrain). */
 export function baseHeight(x: number, z: number) {
-  // north ridge (start straight / city view) stays fairly open
-  const north = smoothstep(-470, -260, z);
-  const amp = 0.3 + 0.7 * north;
-  let h = 38 + 0.085 * z;
-  h += (fbm(x * 0.0028 + 3.1, z * 0.0028 - 1.7, 5) - 0.5) * 150 * amp;
-  // ridged spurs and gullies running down the mountain
-  const rr = 1 - Math.abs(fbm(x * 0.0055 + 11, z * 0.0042 - 7, 4) * 2 - 1);
-  h += (rr * rr - 0.35) * 48 * amp;
-  h += (fbm(x * 0.025, z * 0.025, 3) - 0.5) * 9;
-  // north face drops away to Skopje
-  h -= smoothstep(-400, -900, z) * 190;
-  // Vodno summit (Krstovar) to the south
-  h += 230 * Math.exp(-((x - 60) ** 2 + (z - 780) ** 2) / (380 * 380));
-  // far ridges east and west
-  h += smoothstep(1100, 2600, Math.abs(x)) * 260 * fbm(x * 0.001, z * 0.002, 2);
-  // flat valley floor
-  return Math.max(h, -152 + fbm(x * 0.002, z * 0.002, 2) * 4);
+  return stage().height(x, z);
 }
 
 export class World {
   track: Track;
+  device: pc.GraphicsDevice | null = null;
   private hCache = new Map<number, number>();
+
+  /** Street-lamp heads (x, y, z) and a 20 m hash of them for baked light pools. */
+  lamps: [number, number, number][] = [];
+  private lampHash = new Map<string, number[]>();
+  /** Footprints taken by buildings / landmarks (4 m cells): trees stay out. */
+  private taken = new Set<string>();
 
   constructor(track: Track) {
     this.track = track;
+    const L = stage().light.sunDir;
+    SUN_DIR.set(L[0], L[1], L[2]).normalize();
+    this.placeLamps();
+  }
+
+  private placeLamps() {
+    const sp = stage().scenery.lamps;
+    if (!sp) return;
+    const tr = this.track;
+    const step = tr.length / tr.count;
+    let k = 0;
+    for (let d = 8; d < tr.length - 8; d += sp / 2, k++) {
+      const s = tr.at(Math.round(d / step));
+      const side = k % 2 ? 1 : -1;
+      const x = s.x + s.rx * side * (WALL - 1.6), z = s.z + s.rz * side * (WALL - 1.6);
+      this.lamps.push([x, s.y + 8.2, z]);
+    }
+    this.lamps.forEach(([x, , z], i) => {
+      const key = `${Math.floor(x / 20)},${Math.floor(z / 20)}`;
+      const a = this.lampHash.get(key) ?? [];
+      a.push(i);
+      this.lampHash.set(key, a);
+    });
+  }
+
+  /** Night light from nearby street lamps at a ground point (0 by day). */
+  glow(x: number, z: number) {
+    const night = stage().light.night;
+    if (!night || !this.lamps.length) return 0;
+    let g = 0;
+    const cx = Math.floor(x / 20), cz = Math.floor(z / 20);
+    for (let j = -1; j <= 1; j++)
+      for (let i = -1; i <= 1; i++) {
+        const a = this.lampHash.get(`${cx + i},${cz + j}`);
+        if (!a) continue;
+        for (const li of a) {
+          const l = this.lamps[li];
+          const d = Math.hypot(x - l[0], z - l[2]);
+          if (d < 17) g += (1 - d / 17) ** 2;
+        }
+      }
+    return Math.min(g, 1.4) * 1.9 * night;
+  }
+
+  occupy(x: number, z: number, r: number) {
+    for (let j = Math.floor((z - r) / 4); j <= Math.floor((z + r) / 4); j++)
+      for (let i = Math.floor((x - r) / 4); i <= Math.floor((x + r) / 4); i++) this.taken.add(`${i},${j}`);
+  }
+
+  isTaken(x: number, z: number) {
+    return this.taken.has(`${Math.floor(x / 4)},${Math.floor(z / 4)}`);
   }
 
   /** Final terrain height: natural slope blended into the road formation. */
@@ -65,6 +112,7 @@ export class World {
 
   build(app: pc.AppBase, tex: Textures, layers: WorldLayers) {
     const root = new pc.Entity('world');
+    this.device = app.graphicsDevice;
     app.root.addChild(root);
     const device = app.graphicsDevice;
     const add = (mb: MeshBuilder, mat: pc.Material, layer: pc.Layer, name: string, cast = true) => {
@@ -79,9 +127,11 @@ export class World {
     this.buildTerrain(add, tex, layers);
     this.buildRoad(add, tex, layers);
     this.buildRails(add, tex, layers);
+    if (stage().id === 'vodno') this.buildLandmarks(add, tex, layers);
+    else buildScenery(this, add, tex, layers);
+    this.buildGantry(add, tex, layers);
     this.buildForest(add, tex, layers);
-    this.buildLandmarks(add, tex, layers);
-    this.buildShafts(add, layers);
+    if (stage().scenery.shafts) this.buildShafts(add, layers);
     this.buildRain(add, layers);
     return root;
   }
@@ -96,6 +146,8 @@ export class World {
   private buildTerrain(add: AddFn, tex: Textures, layers: WorldLayers) {
     const groundMat = M.worldMaterial(tex.ground);
     const rockMat = M.worldMaterial(tex.rock);
+    const st = stage();
+    const paved = st.scenery.style === 'city' || st.scenery.style === 'old';
     // Near terrain: 4 m grid split into 64 chunks for frustum culling.
     const X0 = -800, Z0 = -704, CELL = 4, NX = 400, NZ = 400;
     const H = new Float32Array((NX + 1) * (NZ + 1));
@@ -118,15 +170,18 @@ export class World {
             const steep = 1 - ny;
             const forest = 1 - sunlightAt(x, z);
             // tint: verge dirt near the road, dark forest floor, rocky on steep cuts
-            let r = 0.5, g = 0.5, b = 0.5;
+            let [r, g, b] = st.ground;
             const dirt = 1 - smoothstep(WALL, WALL + 6, rd.d);
-            r = lerp(r, 0.66, dirt); g = lerp(g, 0.52, dirt); b = lerp(b, 0.42, dirt);
+            const dc = paved ? [0.5, 0.5, 0.5] : [0.66, 0.52, 0.42];
+            r = lerp(r, dc[0], dirt); g = lerp(g, dc[1], dirt); b = lerp(b, dc[2], dirt);
             r = lerp(r, 0.4, forest * 0.5); g = lerp(g, 0.46, forest * 0.3); b = lerp(b, 0.36, forest * 0.4);
             const rock = smoothstep(0.25, 0.45, steep);
             r = lerp(r, 0.58, rock); g = lerp(g, 0.55, rock); b = lerp(b, 0.52, rock);
+            const snowCap = st.snowLine ? smoothstep(st.snowLine - 30, st.snowLine + 30, y + fbm(x * 0.01, z * 0.01, 2) * 60) : 0;
+            r = lerp(r, 0.92, snowCap); g = lerp(g, 0.95, snowCap); b = lerp(b, 1.0, snowCap);
             const wet = rd.i >= 0 && rd.d < 60 ? this.track.samples[rd.i].wet : this.wetGuess(x, z);
-            const k = L * 2;
-            mb.v(x, y, z, nx, ny, nz, x / 8, z / 8, r * k, g * k, b * k, wet * 0.8);
+            const k = L * 2, gl = this.glow(x, z);
+            mb.v(x, y, z, nx, ny, nz, x / 8, z / 8, r * k + gl * LAMP_RGB[0], g * k + gl * LAMP_RGB[1], b * k + gl * LAMP_RGB[2], wet * 0.8);
           }
         const rock = new MeshBuilder();
         for (let j = 0; j < CH; j++)
@@ -160,9 +215,13 @@ export class World {
         const x = F0 + i * FC, z = F0 + j * FC;
         const inside = x > X0 && x < X0 + NX * CELL && z > Z0 && z < Z0 + NZ * CELL;
         let y = inside ? this.heightAt(x, z) - 3 : baseHeight(x, z);
-        const valley = y < -140;
+        const valley = st.id === 'vodno' && y < -140;
         const L = 0.34 + 0.18 * fbm(x * 0.002, z * 0.002, 2);
-        const c = valley ? [0.62, 0.6, 0.5] : [0.42, 0.52, 0.36];
+        let c = valley ? [0.62, 0.6, 0.5] : st.farGround;
+        if (st.snowLine) {
+          const sc = smoothstep(st.snowLine - 40, st.snowLine + 40, y + fbm(x * 0.004, z * 0.004, 2) * 120);
+          c = c.map((v, i) => lerp(v, [0.94, 0.96, 1.0][i] * 1.25, sc));
+        }
         if (valley) y = -152;
         idx.push(far.v(x, y, z, 0, 1, 0, x / 32, z / 32, c[0] * L * 2, c[1] * L * 2, c[2] * L * 2, 0));
       }
@@ -195,16 +254,16 @@ export class World {
       for (const lat of lats) {
         const x = s.x + s.rx * lat, z = s.z + s.rz * lat;
         const y = tr.surfaceY(s.y, s.bank, lat) + 0.02;
-        const L = this.lightAt(0, 1, 0, x, z) * 2;
-        road.v(x, y, z, 0, 1, 0, (lat + HALF_WIDTH) / (2 * HALF_WIDTH), v, L * 0.5 + 0.12, L * 0.5 + 0.12, L * 0.5 + 0.13, s.wet);
+        const L = this.lightAt(0, 1, 0, x, z) * 2, gl = this.glow(x, z);
+        road.v(x, y, z, 0, 1, 0, (lat + HALF_WIDTH) / (2 * HALF_WIDTH), v, L * 0.5 + 0.12 + gl * LAMP_RGB[0], L * 0.5 + 0.12 + gl * LAMP_RGB[1], L * 0.5 + 0.13 + gl * LAMP_RGB[2], s.wet);
       }
       for (const side of [-1, 1]) {
         for (const lat of [HALF_WIDTH, WALL + 0.6]) {
           const l = lat * side;
           const x = s.x + s.rx * l, z = s.z + s.rz * l;
           const y = tr.surfaceY(s.y, s.bank, l) + 0.01;
-          const L = this.lightAt(0, 1, 0, x, z) * 2;
-          verge.v(x, y, z, 0, 1, 0, l / 4, v * 4, L * 0.55, L * 0.52, L * 0.48, s.wet * 0.8);
+          const L = this.lightAt(0, 1, 0, x, z) * 2, gl = this.glow(x, z);
+          verge.v(x, y, z, 0, 1, 0, l / 4, v * 4, L * 0.55 + gl * LAMP_RGB[0], L * 0.52 + gl * LAMP_RGB[1], L * 0.48 + gl * LAMP_RGB[2], s.wet * 0.8);
         }
       }
     }
@@ -255,7 +314,7 @@ export class World {
         const drop = s.y - this.heightAt(outX, outZ);
         const p = (ss: typeof s, h: number) => [ss.x + ss.rx * l, tr.surfaceY(ss.y, ss.bank, l) + h, ss.z + ss.rz * l];
         const u0 = (i * 2) / 8, u1 = ((i + 2) * 2) / 8;
-        const L = this.lightAt(0, 1, 0, s.x, s.z) * 2;
+        const L = this.lightAt(0, 1, 0, s.x, s.z) * 2 + this.glow(s.x + s.rx * l, s.z + s.rz * l) * 0.8;
         if (drop > 1.2) {
           const q = side > 0 ? [p(s, 0.15), p(s2, 0.15), p(s2, 0.95), p(s, 0.95)] : [p(s2, 0.15), p(s, 0.15), p(s, 0.95), p(s2, 0.95)];
           rail.flatQuad(q, side > 0 ? [[u0, 1], [u1, 1], [u1, 0], [u0, 0]] : [[u1, 1], [u0, 1], [u0, 0], [u1, 0]], [L * 0.5, L * 0.5, L * 0.52], s.wet);
@@ -276,6 +335,7 @@ export class World {
   private buildForest(add: AddFn, tex: Textures, layers: WorldLayers) {
     const R = rng(77);
     const CH = 160;
+    const st = stage(), sc = st.scenery, vodno = st.id === 'vodno';
     type Chunk = { pine: MeshBuilder; needles: MeshBuilder; clump: MeshBuilder; bark: MeshBuilder; bush: MeshBuilder; canopy: MeshBuilder; rock: MeshBuilder };
     const chunks = new Map<string, Chunk>();
     const get = (x: number, z: number): Chunk => {
@@ -362,19 +422,28 @@ export class World {
       for (let x = -800; x < 800; x += SP) {
         const px = x + (R() - 0.5) * SP * 0.9, pz = z + (R() - 0.5) * SP * 0.9;
         const rd = this.roadDistance(px, pz);
-        if (rd.d < WALL + 2.5) continue;
-        const open = smoothstep(-330, -420, pz); // ridge meadow
-        let density = 0.85 - open * 0.75 - smoothstep(0.62, 0.75, vnoise(px * 0.01, pz * 0.01)) * 0.55;
+        if (rd.d < WALL + 2.5 || this.isTaken(px, pz)) continue;
+        let density: number;
+        if (vodno) {
+          const open = smoothstep(-330, -420, pz); // ridge meadow
+          density = 0.85 - open * 0.75 - smoothstep(0.62, 0.75, vnoise(px * 0.01, pz * 0.01)) * 0.55;
+        } else density = sc.trees * (0.35 + 1.1 * vnoise(px * 0.012 + 5, pz * 0.012));
         if (rd.d < WALL + 6) density *= 0.75;
         if (R() > density) continue;
         const y = this.heightAt(px, pz);
-        if (y < -120) continue;
+        if (vodno ? y < -120 : y < (st.waterY ?? -99) + 0.6) continue;
+        if (st.snowLine && y > st.snowLine + 120) continue;
         const wet = rd.i >= 0 && rd.d < 70 ? this.track.samples[rd.i].wet : this.wetGuess(px, pz);
         const L = 0.3 + sunlightAt(px, pz) * 0.32;
         const c = get(px, pz);
-        const pineBias = smoothstep(0, 400, pz) * 0.55 + 0.3;
+        const pineBias = vodno ? smoothstep(0, 400, pz) * 0.55 + 0.3 : sc.pine;
         const near = rd.d < 48;
-        if (R() < pineBias) {
+        if (R() < sc.cypress) {
+          // Mediterranean cypress: a tall dark spindle
+          const H = 9 + R() * 7, W = 1.8 + R() * 0.9;
+          trunk(c.bark, px, y, pz, 0.18, 0.08, H * 0.3, L, wet, 4);
+          for (let p = 0; p < 3; p++) card(c.pine, px, y + 0.6, pz, W, H, (p * Math.PI) / 3 + R(), L * 0.45, L * 0.8, wet);
+        } else if (R() < pineBias) {
           const H = 13 + R() * 11, W = 5 + R() * 3;
           if (near) pine3D(c, px, y, pz, H, W, L, wet);
           else for (let p = 0; p < 3; p++) card(c.pine, px, y - 0.3, pz, W, H, (p * Math.PI) / 3 + R(), L * 0.6, L * 1.05, wet);
@@ -398,7 +467,7 @@ export class World {
 
     // --- canopy arching over the road (the Deep Forest "tunnel" feel)
     const tr = this.track;
-    for (let i = 0; i < tr.count; i += 3) {
+    for (let i = 0; sc.canopy && i < tr.count; i += 3) {
       const s = tr.at(i);
       const light = sunlightAt(s.x, s.z);
       if (s.z < -330 || light > 0.8) continue; // open ridge stays open
@@ -437,7 +506,7 @@ export class World {
 
     // --- boulders where the road is cut into the hillside
     for (let i = 0; i < tr.count; i += 5) {
-      if (R() > 0.35) continue;
+      if (R() > 0.35 || sc.style === 'city' || sc.style === 'old') continue;
       const s = tr.at(i);
       const side = R() < 0.5 ? -1 : 1;
       const lat = side * (WALL + 1.5 + R() * 6);
@@ -536,7 +605,19 @@ export class World {
     cross.box(cx, cy + 4, cz, 14, 8, 14, [0.6, 0.6, 0.6]);
     add(cross, M.worldMaterial(tex.rail, 0.5, true), layers.world, 'millenniumCross', false);
 
-    // Start / finish gantry
+    // a mountain hut (Sredno Vodno)
+    const tr = this.track;
+    const hut = new MeshBuilder();
+    const s1 = tr.at(Math.floor(tr.count * 0.03));
+    const hx = s1.x + s1.rx * (WALL + 22), hz = s1.z + s1.rz * (WALL + 22), hy = this.heightAt(hx, hz);
+    hut.box(hx, hy + 2, hz, 14, 4, 9, [0.75, 0.62, 0.45]);
+    hut.flatQuad([[hx - 7.5, hy + 4, hz + 5], [hx + 7.5, hy + 4, hz + 5], [hx + 7.5, hy + 7, hz], [hx - 7.5, hy + 7, hz]], [[0, 0], [1, 0], [1, 1], [0, 1]], [0.55, 0.25, 0.2]);
+    hut.flatQuad([[hx + 7.5, hy + 4, hz - 5], [hx - 7.5, hy + 4, hz - 5], [hx - 7.5, hy + 7, hz], [hx + 7.5, hy + 7, hz]], [[0, 0], [1, 0], [1, 1], [0, 1]], [0.45, 0.2, 0.16]);
+    add(hut, M.worldMaterial(tex.white), layers.world, 'hut');
+  }
+
+  // ------------------------------------------------------------------ gantry
+  private buildGantry(add: AddFn, tex: Textures, layers: WorldLayers) {
     const tr = this.track;
     const s0 = tr.at(-1);
     const gantry = new MeshBuilder();
@@ -551,16 +632,8 @@ export class World {
     banner.flatQuad([P(bl, 6.2), P(br, 6.2), P(br, 7.8), P(bl, 7.8)], [[0, 1], [1, 1], [1, 0], [0, 0]], [0.6, 0.6, 0.6]);
     banner.flatQuad([P(br, 6.2), P(bl, 6.2), P(bl, 7.8), P(br, 7.8)], [[0, 1], [1, 1], [1, 0], [0, 0]], [0.5, 0.5, 0.5]);
     add(gantry, M.worldMaterial(tex.white), layers.world, 'gantry');
-    add(banner, M.worldMaterial(tex.banner), layers.world, 'banner');
+    add(banner, M.worldMaterial(bannerTexture(this.device!, stage().banner)), layers.world, 'banner');
 
-    // Pit-side grandstand-ish crowd fence on the ridge + a mountain hut (Sredno Vodno)
-    const hut = new MeshBuilder();
-    const s1 = tr.at(Math.floor(tr.count * 0.03));
-    const hx = s1.x + s1.rx * (WALL + 22), hz = s1.z + s1.rz * (WALL + 22), hy = this.heightAt(hx, hz);
-    hut.box(hx, hy + 2, hz, 14, 4, 9, [0.75, 0.62, 0.45]);
-    hut.flatQuad([[hx - 7.5, hy + 4, hz + 5], [hx + 7.5, hy + 4, hz + 5], [hx + 7.5, hy + 7, hz], [hx - 7.5, hy + 7, hz]], [[0, 0], [1, 0], [1, 1], [0, 1]], [0.55, 0.25, 0.2]);
-    hut.flatQuad([[hx + 7.5, hy + 4, hz - 5], [hx - 7.5, hy + 4, hz - 5], [hx - 7.5, hy + 7, hz], [hx + 7.5, hy + 7, hz]], [[0, 0], [1, 0], [1, 1], [0, 1]], [0.45, 0.2, 0.16]);
-    add(hut, M.worldMaterial(tex.white), layers.world, 'hut');
   }
 
   // ------------------------------------------------------------------ shafts
@@ -606,4 +679,4 @@ export class World {
   }
 }
 
-type AddFn = (mb: MeshBuilder, mat: pc.Material, layer: pc.Layer, name: string, cull?: boolean) => void;
+export type AddFn = (mb: MeshBuilder, mat: pc.Material, layer: pc.Layer, name: string, cull?: boolean) => void;

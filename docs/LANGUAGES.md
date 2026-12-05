@@ -1,8 +1,10 @@
 # Languages and plates
 
-The UI language is chosen on the title screen (tap or click a plate in the row, `L` key or
+The UI language is chosen on the title screen (tap or click a flag in the row, `L` key or
 D-pad ← →) or in the LANGUAGE row of car select. The choice is
 saved in `localStorage` (`yudrive.lang`). **Serbian (Cyrillic)** is the default.
+Each language shows its flag above its plate code (Trieste shows the Italian flag and
+English the British one).
 
 The language also sets the **player's licence-plate code** (English drives with MK). The rival who
 would carry the same code sits that race out, so all 8 plates on the grid are

@@ -1,35 +1,9 @@
-import { clamp, smoothstep, fbm } from '../util';
+import { clamp, smoothstep } from '../util';
+import { stage, Stage } from './stage';
 
-// Vodno circuit: x = east, z = south (summit), y = up. Start/finish is on the
-// north ridge looking over Skopje, the lap climbs east through forest esses,
-// a hairpin, crests near the Millennium Cross and dives back west through the
-// (rainy) deep forest.
-const CONTROL: [number, number, number][] = [
-  [-300, 10, -350],
-  [-60, 11, -372],
-  [180, 14, -352],
-  [360, 20, -290],
-  [455, 28, -170],
-  [430, 36, -40],
-  [380, 42, 60],
-  [440, 50, 150],
-  [530, 58, 240],
-  [500, 64, 335],
-  [400, 68, 365],
-  [330, 68, 300],
-  [300, 66, 200],
-  [210, 65, 150],
-  [100, 72, 220],
-  [-10, 80, 300],
-  [-150, 76, 310],
-  [-270, 66, 230],
-  [-250, 56, 110],
-  [-330, 46, 10],
-  [-470, 38, -30],
-  [-570, 30, -120],
-  [-560, 22, -240],
-  [-460, 14, -330],
-];
+// Circuit geometry for the live stage (see stage.ts): a closed Catmull-Rom
+// spline through the stage's control points, resampled every 2 m with frames,
+// banking, weather and the AI's racing line. x = east, z = south, y = up.
 
 export const HALF_WIDTH = 6; // tarmac half width (m)
 export const SHOULDER = 3.2; // gravel verge beyond the tarmac
@@ -54,8 +28,11 @@ function catmull(p0: number, p1: number, p2: number, p3: number, t: number) {
   return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
 }
 
-export function wetnessAtFraction(f: number) {
-  return smoothstep(0.43, 0.5, f) * (1 - smoothstep(0.9, 0.97, f));
+/** Weather (rain or snow) amount along the lap: fades in and out over ~7% of a lap. */
+export function wetnessAtFraction(f: number, st: Stage = stage()) {
+  if (st.weather === 'none') return 0;
+  const [a, b] = st.wet;
+  return smoothstep(a, a + 0.07, f) * (1 - smoothstep(b - 0.07, b, f));
 }
 
 export class Track {
@@ -64,7 +41,10 @@ export class Track {
   private hash = new Map<number, number[]>();
   private cell = 25;
 
-  constructor() {
+  readonly stage: Stage;
+
+  constructor(st: Stage = stage()) {
+    this.stage = st;
     this.build();
   }
 
@@ -80,6 +60,7 @@ export class Track {
   private build() {
     // 1. dense polyline through the control points
     const dense: [number, number, number][] = [];
+    const CONTROL = this.stage.control;
     const n = CONTROL.length;
     for (let i = 0; i < n; i++) {
       const p0 = CONTROL[(i - 1 + n) % n], p1 = CONTROL[i], p2 = CONTROL[(i + 1) % n], p3 = CONTROL[(i + 2) % n];
@@ -119,10 +100,10 @@ export class Track {
       const l = Math.hypot(tx, tz);
       tx /= l; tz /= l;
       const f = (i * step) / total;
-      const wet = wetnessAtFraction(f);
+      const wet = wetnessAtFraction(f, this.stage);
       this.samples.push({
         x: pts[i][0], y: pts[i][1], z: pts[i][2], tx, tz, rx: -tz, rz: tx, s: i * step, k: 0, bank: 0, wet,
-        line: 0, vmax: 40, grip: 1 - wet * 0.22,
+        line: 0, vmax: 40, grip: 1 - wet * (this.stage.weather === 'snow' ? 0.3 : 0.22),
       });
     }
     const S = this.samples;
@@ -272,11 +253,7 @@ export class Track {
   }
 }
 
-/** Forest canopy light: 1 = open sun, low = deep shade. Dappled with noise. */
+/** Sun reaching the ground: 1 = open sun, low = shade (stage-specific). */
 export function sunlightAt(x: number, z: number) {
-  // ridge along the north (start straight) is open; the rest is forest
-  const open = smoothstep(-300, -380, z) * 0.7;
-  const dapple = fbm(x * 0.03 + 7, z * 0.03 - 3, 3);
-  const gaps = smoothstep(0.55, 0.7, dapple);
-  return clamp(0.32 + open + gaps * 0.6, 0, 1);
+  return stage().shade(x, z);
 }

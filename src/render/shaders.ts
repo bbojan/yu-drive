@@ -8,6 +8,20 @@
 // Alpha written to the colour target is a "sky mask" (1 = open sky) which the
 // post pass uses for screen-space god rays.
 
+// Player headlights at night: a cone of light thrown onto everything in front.
+const HEAD = /* glsl */ `
+uniform vec3 u_headPos;
+uniform vec3 u_headDir;
+uniform float u_night;
+float headLight(vec3 p) {
+  if (u_night < 0.01) return 0.0;
+  vec3 d = p - u_headPos;
+  float dist = length(d);
+  float cone = smoothstep(0.78, 0.96, dot(d / max(dist, 0.001), u_headDir));
+  return u_night * cone * 1.05 * (1.0 - smoothstep(5.0, 55.0, dist));
+}
+`;
+
 const FOG = /* glsl */ `
 uniform vec3 u_fogColor;
 uniform float u_fogDensity;
@@ -41,20 +55,28 @@ uniform sampler2D u_tex;
 uniform float u_alphaTest;
 uniform vec3 u_ambientTint;
 uniform float u_planeY;
+uniform float u_snow;      // 1 on snow stages: weather-zone surfaces turn white
+uniform float u_emit;      // 1 = self-lit (lamps, lit windows): ignores the ambient
 uniform vec3 view_position;
 varying vec2 vUv;
 varying vec4 vColor;
 varying vec3 vWorld;
 ${FOG}
+${HEAD}
 void main(void) {
   // Reflection pass: the mirrored camera sits below the water plane; drop
   // anything that is itself below the plane so it does not show up mirrored.
   if (view_position.y < u_planeY && vWorld.y < u_planeY - 0.25) discard;
   vec4 t = texture2D(u_tex, vUv);
   if (t.a < u_alphaTest) discard;
-  vec3 c = t.rgb * vColor.rgb * 2.0 * u_ambientTint;
-  // wet surfaces darken
-  c *= 1.0 - vColor.a * 0.35;
+  vec3 alb = t.rgb * vColor.rgb * 2.0;
+  vec3 c = alb * u_ambientTint;
+  // wet surfaces darken; on snow stages they whiten instead
+  c *= 1.0 - vColor.a * 0.35 * (1.0 - u_snow);
+  float lum = dot(t.rgb, vec3(0.33));
+  c = mix(c, vec3(0.86, 0.9, 0.97) * u_ambientTint * (0.75 + lum * 0.5), clamp(vColor.a * u_snow * 0.8, 0.0, 1.0));
+  c += t.rgb * vec3(1.0, 0.95, 0.82) * headLight(vWorld);
+  c = mix(c, alb, u_emit);
   c = applyFog(c, distance(vWorld, view_position));
   gl_FragColor = vec4(c, 0.0);
 }
@@ -69,14 +91,17 @@ uniform vec2 u_screenSize;
 uniform vec3 u_ambientTint;
 uniform float u_reflStrength;
 uniform float u_time;
+uniform float u_snow;
 uniform vec3 view_position;
 varying vec2 vUv;
 varying vec4 vColor;
 varying vec3 vWorld;
 ${FOG}
+${HEAD}
 void main(void) {
   vec4 t = texture2D(u_tex, vUv);
-  float wet = vColor.a;
+  float snow = vColor.a * u_snow;
+  float wet = vColor.a * (1.0 - u_snow);
   vec3 c = t.rgb * vColor.rgb * 2.0 * u_ambientTint;
   float puddle = texture2D(u_puddleTex, vWorld.xz * 0.045).r;
   float pud = smoothstep(0.52, 0.6, puddle) * wet;
@@ -89,8 +114,21 @@ void main(void) {
     vec2 suv = gl_FragCoord.xy / u_screenSize;
     vec3 r = texture2D(u_reflTex, vec2(suv.x, 1.0 - suv.y) + rip * (0.3 + pud)).rgb;
     float amt = (0.22 * wet + 0.7 * pud) * fres * u_reflStrength;
-    c = mix(c, r, clamp(amt, 0.0, 0.9));
+    c = mix(c, r, clamp(amt, 0.0, 0.92));
   }
+  if (snow > 0.01) {
+    // packed snow with two darker wheel tracks per lane
+    float x = vUv.x;
+    float tr = 0.0;
+    tr = max(tr, 1.0 - smoothstep(0.015, 0.045, abs(x - 0.18)));
+    tr = max(tr, 1.0 - smoothstep(0.015, 0.045, abs(x - 0.34)));
+    tr = max(tr, 1.0 - smoothstep(0.015, 0.045, abs(x - 0.66)));
+    tr = max(tr, 1.0 - smoothstep(0.015, 0.045, abs(x - 0.82)));
+    float n = texture2D(u_puddleTex, vWorld.xz * 0.08).r;
+    vec3 sn = vec3(0.84, 0.88, 0.95) * u_ambientTint * (0.85 + n * 0.25);
+    c = mix(c, sn, snow * (0.92 - tr * 0.55));
+  }
+  c += t.rgb * vColor.rgb * 2.0 * vec3(1.0, 0.95, 0.82) * headLight(vWorld);
   c = applyFog(c, distance(vWorld, view_position));
   gl_FragColor = vec4(c, 0.0);
 }
@@ -127,6 +165,7 @@ uniform vec3 u_sunDir;     // direction TO the sun
 uniform vec3 u_ambientTint;
 uniform float u_planeY;
 uniform float u_rain;
+uniform vec3 u_sunColor;
 uniform vec3 view_position;
 uniform sampler2D u_atlas;
 varying vec4 vColor;
@@ -135,6 +174,7 @@ varying vec3 vNormal;
 varying vec3 vObj;
 varying vec3 vObjN;
 ${FOG}
+${HEAD}
 // atlas layout (see carModel.ts): side / front|rear / top views in metres
 vec4 atlasSample(vec3 p, vec3 n) {
   vec3 an = abs(n);
@@ -166,11 +206,11 @@ void main(void) {
   vec3 c;
   if (lamp) {
     // rear lamps glow when braking
-    c = base * (0.6 + u_brake * 1.6);
+    c = base * (0.6 + u_brake * 1.6 + u_night * 1.6);
   } else {
     float ndl = max(dot(n, u_sunDir), 0.0);
     vec3 amb = mix(vec3(0.5, 0.5, 0.5), vec3(0.56, 0.58, 0.62), n.y * 0.5 + 0.5);
-    vec3 lit = amb + vec3(1.0, 0.92, 0.78) * ndl * mix(0.15, 0.95, u_shade) * (1.0 - u_rain * 0.6);
+    vec3 lit = amb + u_sunColor * ndl * mix(0.15, 0.95, u_shade) * (1.0 - u_rain * 0.6);
     c = base * lit;
     if (paint || glass) {
       vec3 v = normalize(view_position - vWorld);
@@ -183,7 +223,7 @@ void main(void) {
       c = mix(c, env * (glass ? 0.6 : 1.0), fres * (glass ? 0.45 : 0.18)) + spec * (glass ? 0.9 : 0.55);
     }
   }
-  c *= u_ambientTint;
+  if (!lamp) c = c * u_ambientTint + base * headLight(vWorld) * 0.8;
   c = applyFog(c, distance(vWorld, view_position));
   gl_FragColor = vec4(c, 0.0);
 }
@@ -209,23 +249,38 @@ uniform float u_rain;
 uniform float u_time;
 uniform vec3 u_fogColor;
 uniform float u_sunAmount;
+uniform vec3 u_zenith;
+uniform vec3 u_horizon;
+uniform vec3 u_sunColor;
+uniform float u_clouds;
+uniform float u_night;
+uniform float u_snow;
 varying vec3 vDir;
 void main(void) {
   vec3 d = normalize(vDir);
   float h = clamp(d.y, -0.2, 1.0);
-  vec3 zenith = vec3(0.22, 0.42, 0.78);
-  vec3 horizon = vec3(0.78, 0.82, 0.84);
-  vec3 c = mix(horizon, zenith, pow(max(h, 0.0), 0.55));
+  vec3 c = mix(u_horizon, u_zenith, pow(max(h, 0.0), 0.55));
   float sd = max(dot(d, u_sunDir), 0.0);
-  c += vec3(1.0, 0.85, 0.55) * pow(sd, 6.0) * 0.45;
-  c += vec3(1.0, 0.95, 0.8) * smoothstep(0.9975, 0.9985, sd) * 1.5;
+  float day = 1.0 - u_night;
+  // low sun: wide warm glow along the horizon on its side
+  c += u_sunColor * pow(sd, 2.5) * 0.3 * (1.0 - smoothstep(0.0, 0.45, h)) * day;
+  c += u_sunColor * pow(sd, 6.0) * 0.4 * day;
+  // sun disc by day, a pale moon at night
+  c += mix(vec3(1.0, 0.95, 0.8), vec3(0.85, 0.88, 0.95), u_night) * smoothstep(0.9975, 0.9985, sd) * mix(1.5, 0.9, u_night);
   vec2 cuv = d.xz / (max(d.y, 0.02) + 0.25) * 0.35 + vec2(u_time * 0.004, 0.0);
   float cl = texture2D(u_cloudTex, cuv).r;
-  float cover = mix(0.55, 0.05, u_rain);
+  float cover = mix(u_clouds, 0.05, u_rain);
   float cloud = smoothstep(cover, cover + 0.3, cl) * smoothstep(-0.02, 0.15, d.y);
-  vec3 cloudCol = mix(vec3(1.0, 0.98, 0.95), vec3(0.42, 0.44, 0.47), u_rain);
+  // stars between the clouds
+  vec3 sc = floor(d * 260.0);
+  float star = step(0.9984, fract(sin(dot(sc, vec3(12.9898, 78.233, 37.719))) * 43758.5453));
+  c += vec3(0.9) * star * u_night * smoothstep(0.08, 0.3, d.y) * (1.0 - cloud) * (1.0 - u_rain);
+  vec3 cloudCol = mix(vec3(1.0, 0.98, 0.95), u_sunColor, 0.35) * day + u_horizon * 1.4 * u_night;
+  cloudCol = mix(cloudCol, vec3(0.42, 0.44, 0.47) * day + u_horizon * 0.9 * u_night, u_rain);
   c = mix(c, cloudCol, cloud * 0.85);
   vec3 overcast = mix(vec3(0.5, 0.52, 0.55), vec3(0.32, 0.34, 0.37), cl);
+  overcast = mix(overcast, vec3(0.76, 0.78, 0.82) + cl * 0.1, u_snow);
+  overcast = mix(overcast, u_horizon * (0.7 + cl * 0.6), u_night);
   c = mix(c, overcast, u_rain * 0.9);
   c = mix(c, u_fogColor, smoothstep(0.12, -0.05, d.y));
   // sky mask in alpha, weighted toward the sun disc for god rays
@@ -260,6 +315,7 @@ void main(void) {
 
 export const shaftFS = /* glsl */ `
 uniform float u_sunAmount;
+uniform vec3 u_sunColor;
 uniform float u_time;
 varying vec2 vUv;
 varying float vPhase;
@@ -272,7 +328,7 @@ void main(void) {
   float i = across * stripes * along * vFade * u_sunAmount * 0.32;
   // quantize intensity a little: PS2-era banding
   i = floor(i * 24.0) / 24.0;
-  gl_FragColor = vec4(vec3(1.0, 0.86, 0.6) * i, 0.0);
+  gl_FragColor = vec4(normalize(u_sunColor + 0.001) * 1.4 * vec3(1.0, 0.92, 0.75) * i, 0.0);
 }
 `;
 
@@ -282,27 +338,35 @@ attribute vec2 aUv;         // x across, y along streak
 uniform mat4 matrix_viewProjection;
 uniform vec3 view_position;
 uniform float u_time;
+uniform float u_snow;
 varying float vA;
 void main(void) {
   vec3 box = vec3(36.0, 22.0, 36.0);
-  vec3 vel = vec3(1.2, -16.0, 0.6);
+  // rain streaks fall fast; snowflakes drift down slowly and sway
+  vec3 vel = mix(vec3(1.2, -16.0, 0.6), vec3(0.9, -2.2, 0.5), u_snow);
   vec3 local = mod(aPosition * box * 7.0 - view_position + vel * u_time * (0.8 + aPosition.x * 0.4), box) - box * 0.5;
+  local.x += sin(u_time * 1.3 + aPosition.y * 40.0) * 0.7 * u_snow;
+  local.z += cos(u_time * 1.1 + aPosition.z * 40.0) * 0.5 * u_snow;
   vec3 p = view_position + local;
   vec3 dir = normalize(vel);
   vec3 toCam = normalize(view_position - p);
   vec3 side = normalize(cross(dir, toCam));
-  p += dir * aUv.y * 0.9 + side * (aUv.x - 0.5) * 0.035;
+  p += dir * aUv.y * mix(0.9, 0.05, u_snow) + side * (aUv.x - 0.5) * mix(0.035, 0.05, u_snow);
   float d = length(local);
-  vA = smoothstep(1.0, 3.0, d) * (1.0 - smoothstep(12.0, 18.0, d)) * aUv.y;
+  vA = smoothstep(1.0, 3.0, d) * (1.0 - smoothstep(12.0, 18.0, d)) * mix(aUv.y, 1.0, u_snow);
   gl_Position = matrix_viewProjection * vec4(p, 1.0);
 }
 `;
 
 export const rainFS = /* glsl */ `
 uniform float u_rain;
+uniform float u_rainAmt;
+uniform float u_snow;
+uniform vec3 u_ambientTint;
 varying float vA;
 void main(void) {
-  gl_FragColor = vec4(vec3(0.62, 0.66, 0.72) * vA * u_rain * 0.55, 0.0);
+  vec3 col = mix(vec3(0.62, 0.66, 0.72) * 0.55, vec3(0.95), u_snow) * min(vec3(1.2), u_ambientTint * 1.3 + 0.15);
+  gl_FragColor = vec4(col * vA * u_rain * u_rainAmt, 0.0);
 }
 `;
 
@@ -347,6 +411,7 @@ uniform float u_interlace;  // 0..1
 uniform float u_scanlines;  // 0..1
 uniform vec3 u_sunScreen;   // xy = sun position in uv, z = strength
 uniform float u_fade;       // 0 = black, 1 = full
+uniform vec3 u_sunColor;
 varying vec2 vUv;
 
 float bayer4(vec2 p) {
@@ -391,7 +456,7 @@ void main(void) {
     }
     float r = acc / 12.0;
     float fall = 1.0 - smoothstep(0.0, 0.9, distance(suv * vec2(u_res.x / u_res.y, 1.0), u_sunScreen.xy * vec2(u_res.x / u_res.y, 1.0)));
-    c += vec3(1.0, 0.82, 0.55) * r * fall * u_sunScreen.z * 0.3;
+    c += normalize(u_sunColor + 0.001) * vec3(1.15, 0.95, 0.7) * r * fall * u_sunScreen.z * 0.3;
   }
 
   // GT-era look: a touch of contrast and warmth
@@ -443,5 +508,54 @@ void main(void) {
   a = floor(a * 3.0 + 0.5) / 3.0; // hard-edged, banded sprite
   vec3 c = applyFog(vColor.rgb * u_ambientTint, vDist);
   gl_FragColor = vec4(c, a * vColor.a);
+}
+`;
+
+/** Open water: sky reflection with fresnel, pixelated ripples and a sun glint. */
+export const waterFS = /* glsl */ `
+uniform sampler2D u_tex;
+uniform vec3 u_ambientTint;
+uniform vec3 u_zenith;
+uniform vec3 u_horizon;
+uniform vec3 u_sunDir;
+uniform vec3 u_sunColor;
+uniform float u_night;
+uniform float u_time;
+uniform vec3 view_position;
+varying vec2 vUv;
+varying vec4 vColor;
+varying vec3 vWorld;
+${FOG}
+void main(void) {
+  vec3 v = normalize(vWorld - view_position);
+  vec2 w = texture2D(u_tex, vWorld.xz * 0.03 + vec2(u_time * 0.012, u_time * 0.007)).gb - 0.5;
+  w += texture2D(u_tex, vWorld.xz * 0.011 - vec2(u_time * 0.006, 0.0)).gb - 0.5;
+  vec3 n = normalize(vec3(w.x * 0.18, 1.0, w.y * 0.18));
+  vec3 r = reflect(v, n);
+  vec3 sky = mix(u_horizon, u_zenith, pow(clamp(r.y, 0.0, 1.0), 0.55));
+  float fres = 0.15 + 0.85 * pow(1.0 - max(dot(-v, n), 0.0), 4.0);
+  vec3 c = mix(vColor.rgb * u_ambientTint, sky, fres * 0.85);
+  float sp = pow(max(dot(r, u_sunDir), 0.0), 90.0);
+  c += u_sunColor * floor(sp * 6.0) / 6.0 * 1.6 * (1.0 - u_night * 0.6);
+  c = applyFog(c, distance(vWorld, view_position));
+  gl_FragColor = vec4(c, 0.0);
+}
+`;
+
+/** Additive light halos (street lamps, lit windows' glow). Only at night. */
+export const glowFS = /* glsl */ `
+uniform sampler2D u_tex;
+uniform float u_night;
+uniform float u_fogDensity;
+uniform vec3 view_position;
+varying vec2 vUv;
+varying vec4 vColor;
+varying vec3 vWorld;
+void main(void) {
+  vec2 d = vUv * 2.0 - 1.0;
+  float a = 1.0 - smoothstep(0.0, 1.0, length(d));
+  a = floor(a * a * 5.0) / 5.0;
+  float f = exp(-pow(distance(vWorld, view_position) * u_fogDensity, 1.6));
+  gl_FragColor = vec4(vColor.rgb * a * u_night * f, 0.0);
 }
 `;

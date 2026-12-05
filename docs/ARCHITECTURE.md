@@ -23,8 +23,10 @@ src/
     meshBuilder.ts geometry accumulator
     particles.ts   CPU billboard particles (dust, spray, smoke, turbo flames)
   world/
-    track.ts       closed spline circuit, racing line, speed profile, wet zone
-    world.ts       terrain, road, forest, canopy, landmarks, shafts, rain
+    stage.ts       the six stages: circuit, terrain, light, weather, scenery, flag
+    track.ts       closed spline circuit, racing line, speed profile, weather zone
+    world.ts       terrain, road, forest, canopy, gantry, shafts, rain/snow, lamp light
+    scenery.ts     buildings, street lamps, water and each stage's landmarks
 ```
 
 ## Render pipeline (PS2 look)

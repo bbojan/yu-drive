@@ -1,6 +1,7 @@
 import * as pc from 'playcanvas';
 import { Track, sunlightAt, HALF_WIDTH } from './world/track';
 import { World } from './world/world';
+import { STAGES, stage, stageIndex, setStage } from './world/stage';
 import { makeTextures, plateTexture, Textures } from './render/textures';
 import { Renderer } from './render/renderer';
 import { Particles } from './render/particles';
@@ -15,7 +16,7 @@ import { clamp, lerp, rng } from './util';
 import { Radio } from './radio';
 import { T, lang, cycleLang, onLang, setLang } from './i18n';
 
-type State = 'loading' | 'title' | 'select' | 'countdown' | 'race' | 'results';
+type State = 'loading' | 'title' | 'stage' | 'select' | 'countdown' | 'race' | 'results';
 // Rivals: plate code of another republic / city + a name from there. The one
 // whose code matches the player's language-chosen plate sits this race out.
 const AI_DRIVERS: [string, string][] = [
@@ -104,6 +105,14 @@ class Game {
   autopilot = new URLSearchParams(location.search).has('autopilot');
   debugNoHud = false;
   orbit: { i: number; a: number; d: number; h: number } | null = null;
+  worldRoot: pc.Entity | null = null;
+  stagePick = stageIndex();
+  private previews = new Map<number, Track>();
+  /** Rain hiss level: full rain, a drizzle in Belgrade, near silence in snow. */
+  get rainNoise() {
+    const st = stage();
+    return st.weather === 'rain' ? Math.min(1, 0.3 + st.rainAmount) : st.weather === 'snow' ? 0.15 : 0;
+  }
 
   constructor() {
     const canvas = document.getElementById('gl') as HTMLCanvasElement;
@@ -137,7 +146,7 @@ class Game {
       document.body.style.cursor = id && id !== 'title' && id !== 'results' ? 'pointer' : '';
     });
     // new language -> new plate for the player (and a rival swap) while in the menus
-    onLang(() => { if (this.state === 'title' || this.state === 'select') this.buildRacers(); });
+    onLang(() => { if (this.state === 'title' || this.state === 'select' || this.state === 'stage') this.buildRacers(); });
     this.nickInput.value = this.nickname;
     this.nickInput.addEventListener('input', () => {
       this.nickname = this.nickInput.value.replace(/[^\p{L}\p{N} .\-_!]/gu, '').slice(0, 12);
@@ -152,7 +161,7 @@ class Game {
     const app = this.app;
     this.tex = makeTextures(app.graphicsDevice);
     this.r = new Renderer(app);
-    this.world.build(app, this.tex, this.r.layers);
+    this.worldRoot = this.world.build(app, this.tex, this.r.layers);
     this.particles = new Particles(app, this.r.layers.fx);
     this.buildSky();
     this.buildRacers();
@@ -323,6 +332,8 @@ class Game {
 
     switch (this.state) {
       case 'title': this.updateTitle(actions); break;
+      case 'stage': this.updateStage(actions); break;
+      case 'loading': this.hud.loading(T().loading); break;
       case 'select': this.updateSelect(actions); break;
       case 'countdown': this.updateCountdown(actions, dt); break;
       case 'race': this.updateRace(actions, dt); break;
@@ -338,12 +349,75 @@ class Game {
     this.r.rain = lerp(this.r.rain, L.wet, Math.min(1, dt * 1.2));
     this.r.reflOn = true;
     this.r.planeY = this.track.surfaceY(L.cy, L.bank, clamp(L.lat, -HALF_WIDTH, HALF_WIDTH)) + 0.02;
+    if (this.player) {
+      const p = this.player.phys;
+      const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+      this.r.headPos.set(p.x + fx * 1.6, p.y + 0.75, p.z + fz * 1.6);
+      this.r.headDir.set(fx, -0.09, fz).normalize();
+    }
     this.r.update(this.time, 1);
-    if (this.state !== 'loading') this.audio.surface(0, 0, 0, this.r.rain, 0);
+    if (this.state !== 'loading') this.audio.surface(0, 0, 0, this.r.rain * this.rainNoise, 0);
   }
 
   private updateTitle(actions: MenuAction[]) {
     // slow fly-over along the circuit
+    this.flyOver();
+    this.hud.title(this.time, this.input.lastDevice === 'gamepad', this.input.touch.enabled);
+    if (actions.includes('left')) cycleLang(-1);
+    if (actions.includes('right')) cycleLang(1);
+    if (actions.includes('confirm') || (actions.includes('pause') && this.input.lastDevice === 'gamepad')) {
+      this.audio.start();
+      this.audio.blip();
+      this.stagePick = stageIndex();
+      this.setState('stage');
+    }
+  }
+
+  private previewTrack(i: number) {
+    let t = this.previews.get(i);
+    if (!t) this.previews.set(i, (t = i === stageIndex() ? this.track : new Track(STAGES[i])));
+    return t;
+  }
+
+  private updateStage(actions: MenuAction[]) {
+    this.flyOver();
+    for (const a of actions) {
+      if (a === 'left' || a === 'right' || a === 'up' || a === 'down') {
+        this.stagePick = (this.stagePick + (a === 'left' || a === 'up' ? -1 : 1) + STAGES.length) % STAGES.length;
+        this.audio.blip();
+      }
+      if (a === 'back') { this.setState('title'); return; }
+      if (a === 'confirm') {
+        this.audio.blip();
+        this.selRow = 0;
+        if (this.stagePick !== stageIndex()) this.loadStage(this.stagePick, 'select');
+        else { this.setState('select'); this.buildRacers(); }
+        return;
+      }
+    }
+    this.hud.stageSelect(this.stagePick, this.previewTrack(this.stagePick), this.time);
+  }
+
+  /** Swap the whole world: track, scenery, minimap and the grid. */
+  private loadStage(i: number, next: State) {
+    this.setState('loading');
+    this.hud.clear();
+    this.hud.loading(T().loading);
+    setTimeout(() => {
+      setStage(i);
+      this.worldRoot?.destroy();
+      this.previews.clear();
+      this.track = new Track();
+      this.world = new World(this.track);
+      this.worldRoot = this.world.build(this.app, this.tex, this.r.layers);
+      this.hud.setTrack(this.track);
+      this.r.rain = 0;
+      this.buildRacers();
+      this.setState(next);
+    }, 40);
+  }
+
+  private flyOver() {
     const n = this.track.count;
     const t = this.time * 6;
     const i = Math.floor(t) % n;
@@ -351,16 +425,6 @@ class Game {
     this.r.camera.setPosition(s.x + s.rx * 12, s.y + 9 + Math.sin(this.time * 0.3) * 3, s.z + s.rz * 12);
     this.r.camera.lookAt(s2.x, s2.y + 2, s2.z);
     this.r.fov = 55;
-    this.hud.title(this.time, this.input.lastDevice === 'gamepad', this.input.touch.enabled);
-    if (actions.includes('left')) cycleLang(-1);
-    if (actions.includes('right')) cycleLang(1);
-    if (actions.includes('confirm') || (actions.includes('pause') && this.input.lastDevice === 'gamepad')) {
-      this.audio.start();
-      this.audio.blip();
-      this.selRow = 0;
-      this.setState('select');
-      this.buildRacers();
-    }
   }
 
   private startNickEdit() {
@@ -391,6 +455,8 @@ class Game {
     const push = (x: MenuAction) => this.input.push(x);
     switch (kind) {
       case 'title': push('confirm'); break;
+      case 'stage': this.stagePick = (this.stagePick + n + STAGES.length) % STAGES.length; this.audio.blip(); break;
+      case 'stagego': push('confirm'); break;
       case 'results': push('confirm'); break;
       case 'back': push('back'); break;
       case 'lang': setLang(n); this.audio.blip(); break;
@@ -443,7 +509,7 @@ class Game {
           } else if (this.selRow === 4) cycleLang(1);
           else this.selRow = Math.min(this.selRow + 1, 5);
         }
-        if (a === 'back') { this.setState('title'); return; }
+        if (a === 'back') { this.stagePick = stageIndex(); this.setState('stage'); return; }
       }
     }
     // orbit the player's car on the grid, slightly behind so the nickname shows
@@ -722,7 +788,11 @@ class Game {
       const side = Math.random() < 0.5 ? -1 : 1;
       const ox = -fz * side * p.spec.track * 0.5, oz = fx * side * p.spec.track * 0.5;
       const jitter = () => (Math.random() - 0.5) * 1.2;
-      if (p.onGravel > 0.5) {
+      const snowy = p.wet > 0.3 && stage().weather === 'snow';
+      if (snowy) {
+        // powder snow kicked up by the tyres
+        this.particles.emit(rearX + ox, p.y + 0.25, rearZ + oz, p.vx * 0.25 + jitter(), 0.9 + Math.random() * 0.8, p.vz * 0.25 + jitter(), 0.9, 0.3, 1.5, [0.95, 0.97, 1.0, 0.45]);
+      } else if (p.onGravel > 0.5) {
         this.particles.emit(rearX + ox, p.y + 0.3, rearZ + oz, -p.vx * 0.15 + jitter(), 1 + Math.random(), -p.vz * 0.15 + jitter(), 1.4, 0.5, 1.6, [0.62, 0.55, 0.42, 0.55]);
       } else if (p.wet > 0.3) {
         this.particles.emit(rearX + ox, p.y + 0.2, rearZ + oz, p.vx * 0.3 + jitter(), 1.2 + Math.random() * 0.8, p.vz * 0.3 + jitter(), 0.6, 0.25, 1.4, [0.78, 0.8, 0.84, 0.4]);
@@ -795,7 +865,7 @@ class Game {
   private updateAudio(c: Controls) {
     const p = this.player.phys;
     this.audio.engine(p.rpm, p.reversing ? c.brake : c.throttle, p.spec.cylinders, true);
-    this.audio.surface(p.skid, p.onGravel, Math.abs(p.speed), this.r.rain, p.wet);
+    this.audio.surface(p.skid, p.onGravel, Math.abs(p.speed), this.r.rain * this.rainNoise, p.wet);
     // three nearest rivals
     const cam = this.r.camera;
     const cp = cam.getPosition(), right = cam.right;
@@ -827,7 +897,7 @@ class Game {
       turbo: p.phys.turbo, boosting: p.phys.boosting,
       kmh: p.phys.speedKmh, rpm: p.phys.rpm, redline: p.spec.redline, gear: p.phys.gear, reversing: p.phys.reversing,
       cars: this.racers.map((r) => ({ x: r.phys.x, z: r.phys.z, color: r.color, player: r.isPlayer })),
-      wrongWay: p.wrongTime > 1.2, wet: this.r.rain,
+      wrongWay: p.wrongTime > 1.2, wet: this.r.rain, snow: stage().weather === 'snow',
       message: this.message, messageT: this.messageT,
       camName: this.camNameT > 0 ? camNames[this.camMode] : null,
     });

@@ -1,9 +1,14 @@
 # YU DRIVE
 
 A PS2-era style rally-flavoured circuit racer in the browser. You race seven CPU
-drivers in Yugoslav-era cars on **Vodno Forest**, a forest stage on Vodno
-mountain above Skopje, Macedonia. Half of the lap runs in sun and the other half
-in rain.
+drivers in Yugoslav-era cars on six stages, one per country:
+
+- **Vodno** above Skopje: forest, with rain on half the lap.
+- **Belgrade**: at night, with light rain and mirror-wet streets on half the lap.
+- **Zagreb**: at golden hour.
+- **Mostar**: at sunrise, over the Old Bridge.
+- **Bled**: by the lake, with snow on half the lap.
+- **Kotor**: on the sunny bay.
 
 *A game by Bojan Bozinovski - Bush.*
 
@@ -80,6 +85,8 @@ Turbo adds 60% drive while held. The tank lasts about 5 s and refills in about
 
 ## Features
 
+- **6 stages** with their own light, weather and landmarks, picked on a stage
+  card with the country's flag. See [docs/STAGES.md](docs/STAGES.md).
 - **8 cars**, each built from its real dimensions. They go by folk nicknames and
   carry no logos. See [docs/CARS.md](docs/CARS.md).
 - **9 UI languages** (8 regional languages plus English). The language you choose also sets your licence-plate
@@ -87,13 +94,14 @@ Turbo adds 60% drive while held. The tank lasts about 5 s and refills in about
 - **Licence plates**: your nickname goes on the rear plate, e.g. `RS - BOJAN`.
   Rivals carry the other codes.
 - **Car radio** with six Naxi stations. Ex-YU Rock starts on the first
-  click or key press. The station name is shown when it changes.
+  click or key press. The station name shows under the radio button, and
+  big on screen when it changes.
 - **Arcade rubber band**: the pack always stays close to you. Cars behind you
   get extra power and grip and use turbo on straights; cars ahead ease off.
   This is unfair on purpose, so every lap is a fight.
 - **PS2 look**: a 540-line internal resolution, interlaced fields, nearest-filtered
-  textures, 6-bit dithered colour, scanlines, forest god rays and pixelated
-  road reflections in the wet half.
+  textures, 6-bit dithered colour, scanlines, god rays and pixelated
+  road reflections in the rain.
 - Keyboard, gamepad (with rumble) and phone touch controls.
 
 ## Documentation
@@ -101,3 +109,4 @@ Turbo adds 60% drive while held. The tank lasts about 5 s and refills in about
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): code layout, render pipeline, physics and AI
 - [docs/CARS.md](docs/CARS.md): the cars and how their models are built
 - [docs/LANGUAGES.md](docs/LANGUAGES.md): languages, plates and drivers
+- [docs/STAGES.md](docs/STAGES.md): the stages and how to add one

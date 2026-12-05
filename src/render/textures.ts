@@ -65,6 +65,8 @@ export interface Textures {
   clouds: pc.Texture;
   puddle: pc.Texture;
   water: pc.Texture;
+  roof: pc.Texture;
+  windows: pc.Texture;
 }
 
 export function makeTextures(device: pc.GraphicsDevice): Textures {
@@ -287,23 +289,37 @@ export function makeTextures(device: pc.GraphicsDevice): Textures {
     ctx.putImageData(img, 0, 0);
   });
 
-  // Start/finish gantry banner
-  const banner = (() => {
-    const c = makeCanvas(128, 16);
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = '#b31b1b';
-    ctx.fillRect(0, 0, 128, 16);
-    ctx.fillStyle = '#ffd23a';
-    ctx.font = 'bold 11px monospace';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('VODNO FOREST', 22, 8.5);
-    for (let x = 0; x < 128; x += 4) {
-      ctx.fillStyle = (x / 4) % 2 ? '#111' : '#eee';
-      ctx.fillRect(x, 0, 4, 2);
-      ctx.fillRect(x, 14, 4, 2);
-    }
-    return canvasTexture(device, c, 'banner', { mip: false, clamp: true });
-  })();
+  const banner = white;
+
+  // Clay / slate roof tiles (tinted per style through vertex colour)
+  const roof = paintTex(device, 'roof', 32, 32, (ctx, w, h, img) => {
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const row = Math.floor(y / 4), col = Math.floor((x + (row % 2) * 2) / 4);
+        const edge = y % 4 === 3 || (x + (row % 2) * 2) % 4 === 0;
+        const v = (edge ? 120 : 200) + (vnoise(col * 1.7, row * 2.3) - 0.5) * 50 + (R() - 0.5) * 14;
+        px(img, x, y, v, v, v);
+      }
+    ctx.putImageData(img, 0, 0);
+  });
+
+  // Lit windows overlay: matches the facade grid; dark windows are cut out
+  const windows = paintTex(device, 'windows', 32, 64, (ctx, w, h, img) => {
+    for (let cy = 0; cy < 8; cy++)
+      for (let cx = 0; cx < 4; cx++) {
+        const lit = R() < 0.42;
+        const warm = R() < 0.75;
+        const k = 0.7 + R() * 0.3;
+        for (let y = cy * 8; y < cy * 8 + 8; y++)
+          for (let x = cx * 8; x < cx * 8 + 8; x++) {
+            const wx = x % 8, wy = y % 8;
+            const win = wx > 1 && wx < 6 && wy > 2 && wy < 7;
+            if (win && lit) px(img, x, y, (warm ? 255 : 170) * k, (warm ? 205 : 200) * k, (warm ? 120 : 255) * k, 255);
+            else px(img, x, y, 0, 0, 0, 0);
+          }
+      }
+    ctx.putImageData(img, 0, 0);
+  }, { mip: false });
 
   const clouds = paintTex(device, 'clouds', 128, 128, (ctx, w, h, img) => {
     for (let y = 0; y < h; y++)
@@ -338,7 +354,7 @@ export function makeTextures(device: pc.GraphicsDevice): Textures {
     ctx.putImageData(img, 0, 0);
   });
 
-  return { asphalt, gravel, ground, rock, pine, needles, clump, canopy, bark, bush, rail, facade, white, banner, clouds, puddle, water };
+  return { asphalt, gravel, ground, rock, pine, needles, clump, canopy, bark, bush, rail, facade, white, banner, clouds, puddle, water, roof, windows };
 }
 
 /** Yugoslav-style licence plate: black plate, white characters, "XX - TEXT". */
@@ -372,6 +388,25 @@ export function plateTexture(device: pc.GraphicsDevice, code: string, text: stri
   }
   ctx.putImageData(img, 0, 0);
   return canvasTexture(device, c, 'plate', { mip: false, clamp: true });
+}
+
+/** Start/finish gantry banner with the stage name. */
+export function bannerTexture(device: pc.GraphicsDevice, text: string) {
+  const c = makeCanvas(128, 16);
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#b31b1b';
+  ctx.fillRect(0, 0, 128, 16);
+  ctx.fillStyle = '#ffd23a';
+  ctx.font = 'bold 11px monospace';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.fillText(text, 64, 8.5, 120);
+  for (let x = 0; x < 128; x += 4) {
+    ctx.fillStyle = (x / 4) % 2 ? '#111' : '#eee';
+    ctx.fillRect(x, 0, 4, 2);
+    ctx.fillRect(x, 14, 4, 2);
+  }
+  return canvasTexture(device, c, 'banner', { mip: false, clamp: true });
 }
 
 /** Nickname banner for the rear window: 64x16, drawn without smoothing. */

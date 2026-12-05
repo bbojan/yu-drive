@@ -2,6 +2,7 @@ import * as pc from 'playcanvas';
 import { postMaterial } from './materials';
 import { SUN_DIR, WorldLayers } from '../world/world';
 import { clamp, lerp } from '../util';
+import { stage } from '../world/stage';
 
 /** Internal lines on a landscape screen; portrait screens keep the same pixel budget. */
 export const INTERNAL_H = 540;
@@ -35,6 +36,9 @@ export class Renderer {
   fade = 1;
   // weather state (0 = dry sun, 1 = full rain)
   rain = 0;
+  /** Player headlight (night stages): position and unit direction. */
+  headPos = new pc.Vec3(0, -999, 0);
+  headDir = new pc.Vec3(0, 0, 1);
   planeY = -9999;
   reflOn = false;
   sky!: pc.Entity;
@@ -155,15 +159,27 @@ export class Renderer {
 
     const r = this.rain;
     const scope = this.device.scope;
-    const fogDry = [0.68, 0.74, 0.8], fogWet = [0.43, 0.46, 0.5];
-    const fog = fogDry.map((v, i) => lerp(v, fogWet[i], r));
+    const st = stage();
+    const L = st.light;
+    const mixv = (a: number[], b: number[]) => a.map((v, k) => lerp(v, b[k], r));
+    const fog = mixv(L.fog, L.fogWet);
     scope.resolve('u_fogColor').setValue(fog);
-    scope.resolve('u_fogDensity').setValue(lerp(1 / 1700, 1 / 230, r));
-    scope.resolve('u_ambientTint').setValue([lerp(1.0, 0.72, r), lerp(1.0, 0.76, r), lerp(1.0, 0.82, r)]);
+    scope.resolve('u_fogDensity').setValue(lerp(1 / L.fogDist, 1 / L.fogDistWet, r));
+    scope.resolve('u_ambientTint').setValue(mixv(L.tint, L.wetTint));
     scope.resolve('u_time').setValue(time);
     scope.resolve('u_rain').setValue(r);
+    scope.resolve('u_rainAmt').setValue(st.rainAmount);
+    scope.resolve('u_snow').setValue(st.weather === 'snow' ? 1 : 0);
+    scope.resolve('u_night').setValue(L.night);
+    scope.resolve('u_zenith').setValue(L.zenith);
+    scope.resolve('u_horizon').setValue(L.horizon);
+    scope.resolve('u_sunColor').setValue(L.sunColor);
+    scope.resolve('u_clouds').setValue(L.clouds);
     scope.resolve('u_sunDir').setValue([SUN_DIR.x, SUN_DIR.y, SUN_DIR.z]);
+    sunAmount *= L.sunAmount;
     scope.resolve('u_sunAmount').setValue(sunAmount * (1 - r));
+    scope.resolve('u_headPos').setValue([this.headPos.x, this.headPos.y, this.headPos.z]);
+    scope.resolve('u_headDir').setValue([this.headDir.x, this.headDir.y, this.headDir.z]);
     scope.resolve('u_reflTex').setValue(this.reflRT.colorBuffer);
     scope.resolve('u_screenSize').setValue([this.internalW, this.internalH]);
     this.camera.camera!.clearColor = new pc.Color(fog[0], fog[1], fog[2], 0);
@@ -171,9 +187,9 @@ export class Renderer {
 
     // Mirror camera about the horizontal plane through the road near the player.
     const cam = this.camera;
-    const reflActive = this.reflOn && r > 0.02;
+    const reflActive = this.reflOn && r > 0.02 && st.weather === 'rain';
     this.reflCam.enabled = reflActive;
-    scope.resolve('u_reflStrength').setValue(reflActive ? 1 : 0);
+    scope.resolve('u_reflStrength').setValue(reflActive ? st.reflBoost : 0);
     scope.resolve('u_planeY').setValue(reflActive ? this.planeY : -9999);
     if (reflActive) {
       const p = cam.getPosition();
@@ -198,5 +214,6 @@ export class Renderer {
       strength = (1 - clamp((off - 0.5) / 0.6, 0, 1)) * sunAmount * (1 - r);
     }
     this.post.setParameter('u_sunScreen', [sx, sy, strength]);
+    this.post.setParameter('u_sunColor', L.sunColor);
   }
 }

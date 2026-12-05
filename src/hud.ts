@@ -1,7 +1,8 @@
 import { CARS, CarSpec } from './car/cars';
 import { Track } from './world/track';
 import { clamp } from './util';
-import { T, lang, localName, LANGS, langIndex } from './i18n';
+import { T, TS, lang, localName, LANGS, langIndex, LANG_FLAG } from './i18n';
+import { Stage, stage, stageName, stageCountry, STAGES } from './world/stage';
 
 export interface RaceRow {
   name: string;
@@ -32,6 +33,12 @@ export class Hud {
   constructor(canvas: HTMLCanvasElement, track: Track) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
+    this.setTrack(track);
+  }
+
+  /** Minimap outline for the live stage. */
+  setTrack(track: Track) {
+    this.mapPts = [];
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const s of track.samples) {
       x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); z0 = Math.min(z0, s.z); z1 = Math.max(z1, s.z);
@@ -178,23 +185,152 @@ export class Hud {
     c.fillRect(x, y + h - 1, w, 1);
   }
 
-  /** Prominent language chooser: a row of plates, the chosen one lit. */
+  /** Simplified national flag (no fine heraldry: PS2-sized pixels). */
+  flag(code: string, x: number, y: number, w: number, h: number) {
+    const c = this.ctx;
+    c.save();
+    c.beginPath();
+    c.rect(x, y, w, h);
+    c.clip();
+    const bands = (cols: string[], vertical = false) => cols.forEach((col, i) => {
+      c.fillStyle = col;
+      if (vertical) c.fillRect(x + (w * i) / cols.length, y, w / cols.length + 0.5, h);
+      else c.fillRect(x, y + (h * i) / cols.length, w, h / cols.length + 0.5);
+    });
+    const star = (sx: number, sy: number, r: number) => {
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r;
+        c.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr);
+      }
+      c.fill();
+    };
+    switch (code) {
+      case 'MK': {
+        c.fillStyle = '#d20000';
+        c.fillRect(x, y, w, h);
+        const cx = x + w / 2, cy = y + h / 2, R = w + h;
+        c.fillStyle = '#ffe600';
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4 + (i % 2 ? 0 : 0), sp = i % 2 ? 0.16 : 0.2;
+          // rays to the corners are diagonal, others axial
+          const ang = i % 2 ? Math.atan2(h, w) * (i === 1 || i === 5 ? 1 : -1) + (i >= 4 ? Math.PI : 0) : a;
+          c.beginPath();
+          c.moveTo(cx, cy);
+          c.lineTo(cx + Math.cos(ang - sp) * R, cy + Math.sin(ang - sp) * R);
+          c.lineTo(cx + Math.cos(ang + sp) * R, cy + Math.sin(ang + sp) * R);
+          c.fill();
+        }
+        c.fillStyle = '#d20000';
+        c.beginPath(); c.arc(cx, cy, h * 0.22, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#ffe600';
+        c.beginPath(); c.arc(cx, cy, h * 0.17, 0, Math.PI * 2); c.fill();
+        break;
+      }
+      case 'SI': {
+        bands(['#ffffff', '#0052b4', '#d80027']);
+        const sx = x + w * 0.2, sy = y + h * 0.18, sw = h * 0.36, sh = h * 0.44;
+        c.fillStyle = '#0052b4';
+        c.fillRect(sx, sy, sw, sh * 0.7);
+        c.beginPath(); c.moveTo(sx, sy + sh * 0.7); c.lineTo(sx + sw, sy + sh * 0.7); c.lineTo(sx + sw / 2, sy + sh); c.fill();
+        c.fillStyle = '#fff';
+        c.beginPath(); c.moveTo(sx + sw * 0.15, sy + sh * 0.7); c.lineTo(sx + sw / 2, sy + sh * 0.25); c.lineTo(sx + sw * 0.85, sy + sh * 0.7); c.fill();
+        c.strokeStyle = '#d80027'; c.lineWidth = Math.max(1, h * 0.03); c.strokeRect(sx, sy, sw, sh * 0.7);
+        break;
+      }
+      case 'HR': {
+        bands(['#ff0000', '#ffffff', '#171796']);
+        const n = 5, q = (h * 0.42) / n, sx = x + w / 2 - (q * n) / 2, sy = y + h * 0.3;
+        for (let j = 0; j < n; j++)
+          for (let i = 0; i < n; i++) { c.fillStyle = (i + j) % 2 ? '#fff' : '#ff0000'; c.fillRect(sx + i * q, sy + j * q, q + 0.3, q + 0.3); }
+        c.fillStyle = '#171796';
+        c.fillRect(sx, sy - q * 1.1, q * n, q);
+        break;
+      }
+      case 'BA': {
+        c.fillStyle = '#002395';
+        c.fillRect(x, y, w, h);
+        c.fillStyle = '#fecb00';
+        c.beginPath(); c.moveTo(x + w * 0.29, y); c.lineTo(x + w * 0.74, y); c.lineTo(x + w * 0.74, y + h); c.fill();
+        c.fillStyle = '#fff';
+        for (let i = 0; i < 9; i++) {
+          const f = (i - 0.5) / 7.5;
+          star(x + w * (0.2 + f * 0.47), y + h * f, Math.max(1.2, h * 0.06));
+        }
+        break;
+      }
+      case 'RS': bands(['#c6363c', '#0c4076', '#ffffff']); break;
+      case 'CG': {
+        c.fillStyle = '#d4af37';
+        c.fillRect(x, y, w, h);
+        const b = Math.max(1, h * 0.07);
+        c.fillStyle = '#c40308';
+        c.fillRect(x + b, y + b, w - 2 * b, h - 2 * b);
+        // golden double-headed eagle, crowned (silhouette)
+        c.fillStyle = '#d4af37';
+        const cx = x + w / 2, cy = y + h / 2, u = h / 20;
+        c.beginPath();
+        c.moveTo(cx, cy - 4 * u);
+        for (const sd of [1, -1]) {
+          // wing: raised feathers outward, then down to the tail
+          c.lineTo(cx + sd * 2 * u, cy - 3 * u);
+          c.lineTo(cx + sd * 6.5 * u, cy - 6.5 * u);
+          c.lineTo(cx + sd * 6 * u, cy - 1 * u);
+          c.lineTo(cx + sd * 4.5 * u, cy + 2.5 * u);
+          c.lineTo(cx + sd * 2 * u, cy + 2 * u);
+          c.lineTo(cx + sd * 2.5 * u, cy + 6 * u);
+          c.lineTo(cx, cy + 4.5 * u);
+          if (sd === 1) c.lineTo(cx - 2.5 * u, cy + 6 * u);
+        }
+        c.closePath();
+        c.fill();
+        // two heads and the crown
+        c.fillRect(cx - 3.2 * u, cy - 6.4 * u, 1.8 * u, 2.6 * u);
+        c.fillRect(cx + 1.4 * u, cy - 6.4 * u, 1.8 * u, 2.6 * u);
+        c.fillRect(cx - 1.3 * u, cy - 8.4 * u, 2.6 * u, 2 * u);
+        c.fillStyle = '#c40308';
+        c.fillRect(cx - 1.2 * u, cy - 1 * u, 2.4 * u, 3 * u);
+        break;
+      }
+      case 'IT': bands(['#009246', '#ffffff', '#ce2b37'], true); break;
+      case 'GB': {
+        c.fillStyle = '#012169';
+        c.fillRect(x, y, w, h);
+        c.lineCap = 'butt';
+        const line = (col: string, lw: number, x0: number, y0: number, x1: number, y1: number) => {
+          c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+        };
+        line('#fff', h * 0.2, x, y, x + w, y + h); line('#fff', h * 0.2, x + w, y, x, y + h);
+        line('#c8102e', h * 0.07, x, y, x + w, y + h); line('#c8102e', h * 0.07, x + w, y, x, y + h);
+        line('#fff', h * 0.33, x + w / 2, y, x + w / 2, y + h); line('#fff', h * 0.33, x, y + h / 2, x + w, y + h / 2);
+        line('#c8102e', h * 0.2, x + w / 2, y, x + w / 2, y + h); line('#c8102e', h * 0.2, x, y + h / 2, x + w, y + h / 2);
+        break;
+      }
+    }
+    c.restore();
+    c.strokeStyle = 'rgba(0,0,0,0.6)';
+    c.lineWidth = 1;
+    c.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+  }
+
+  /** Prominent language chooser: a row of flags with plates, the chosen one lit. */
   langBar(cx: number, y: number, t: number) {
     const c = this.ctx, L = LANGS, cur = langIndex();
     const w = 34, gap = 6, total = L.length * w + (L.length - 1) * gap;
-    this.panel(cx - total / 2 - 14, y - 6, total + 28, 66, 0.7);
+    this.panel(cx - total / 2 - 14, y - 6, total + 28, 88, 0.7);
     this.text(`${T().language}  < L >`, cx, y, 11, '#9cf', 'center', false);
     L.forEach((l, i) => {
       const x = cx - total / 2 + i * (w + gap), yy = y + 16;
       const sel = i === cur;
-      this.hit(x - 3, yy - 6, w + 6, 26, `lang:${i}`);
+      this.hit(x - 3, yy - 4, w + 6, 46, `lang:${i}`);
       c.fillStyle = sel ? (Math.floor(t * 4) % 2 ? '#ffd23a' : '#ffe27a') : '#1a2440';
-      c.fillRect(x - 2, yy - 2, w + 4, 18);
+      c.fillRect(x - 2, yy - 2, w + 4, 42);
+      this.flag(LANG_FLAG[l.id], x, yy, w, 20);
       c.fillStyle = sel ? '#fff' : '#0c1020';
-      c.fillRect(x, yy, w, 14);
-      this.text(l.id === 'en' ? 'EN' : l.plate, x + w / 2, yy + 1, 11, sel ? '#111' : '#9ab', 'center', false);
+      c.fillRect(x, yy + 23, w, 15);
+      this.text(l.id === 'en' ? 'EN' : l.plate, x + w / 2, yy + 25, 11, sel ? '#111' : '#9ab', 'center', false);
     });
-    this.text(`< ${lang().name} >`, cx, y + 38, 14, '#ffd23a', 'center');
+    this.text(`< ${lang().name} >`, cx, y + 62, 14, '#ffd23a', 'center');
   }
 
   /** Single line shrunk to fit the canvas width (long control hints, narrow screens). */
@@ -208,6 +344,93 @@ export class Hud {
     return this.h > this.w;
   }
 
+  /**
+   * Stage chooser: big flag, town, country, conditions, lap length and the
+   * circuit outline. Arrows / swipe-free taps on < > and a START button.
+   */
+  stageSelect(idx: number, preview: Track, t: number) {
+    const W = this.w, H = this.h, c = this.ctx;
+    const st: Stage = STAGES[idx];
+    const ts = TS();
+    this.logo(ts.title, W / 2, 14, 30);
+    this.panel(W - 70, 44, 56, 20, 0.7);
+    this.text('◀ ESC', W - 64, 48, 11, '#cfe0ff', 'left', false);
+    this.hit(W - 76, 38, 68, 32, 'back');
+    const narrow = W < 470;
+    const cw = Math.min(W - 24, narrow ? 360 : 520), chH = narrow ? 420 : 270;
+    const cx0 = Math.round(W / 2 - cw / 2), cy0 = narrow ? Math.max(76, Math.round(H / 2 - chH / 2)) : 70;
+    this.panel(cx0, cy0, cw, chH, 0.78);
+    // flag + names
+    const fw = narrow ? 150 : 132, fh = Math.round(fw * 0.6);
+    const fx = narrow ? Math.round(W / 2 - fw / 2) : cx0 + 40, fy = cy0 + 18;
+    this.flag(st.flag, fx, fy, fw, fh);
+    const tx = narrow ? W / 2 : fx + fw + 22, align: CanvasTextAlign = narrow ? 'center' : 'left';
+    let ty = narrow ? fy + fh + 14 : fy + 4;
+    const name = stageName(st), country = stageCountry(st);
+    const maxW = narrow ? cw - 60 : cx0 + cw - tx - 40;
+    c.font = 'bold 28px "Courier New", monospace';
+    const nSize = Math.max(14, Math.min(28, Math.floor((28 * maxW) / Math.max(1, c.measureText(name).width))));
+    this.text(name, tx, ty, nSize, '#ffd23a', align);
+    ty += nSize + 6;
+    c.font = 'bold 13px "Courier New", monospace';
+    const cSize = Math.max(9, Math.min(13, Math.floor((13 * maxW) / Math.max(1, c.measureText(country).width))));
+    this.text(country, tx, ty, cSize, '#cfe0ff', align);
+    ty += 22;
+    const colors: Record<string, string> = { night: '#9aa8ff', golden: '#ffb347', sunrise: '#ff9a8a', sunny: '#ffe066', day: '#cfe8ff', halfRain: '#7cc8ff', halfSnow: '#ffffff' };
+    for (const k of st.cond) {
+      this.text(ts.cond[k], tx, ty, 12, colors[k], align);
+      ty += 16;
+    }
+    this.text(`${ts.lap} ${(preview.length / 1000).toFixed(2)} km`, tx, ty + 2, 11, '#9ab', align);
+    // circuit outline
+    const mapS = narrow ? 120 : 112;
+    const mx0 = narrow ? W / 2 - mapS / 2 : cx0 + cw - mapS - 40, my0 = narrow ? ty + 22 : cy0 + chH - mapS - 46;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const p of preview.samples) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+    const k = mapS / Math.max(x1 - x0, z1 - z0);
+    const ox = mx0 + (mapS - (x1 - x0) * k) / 2, oz = my0 + (mapS - (z1 - z0) * k) / 2;
+    const P = (x: number, z: number): [number, number] => [ox + (x - x0) * k, oz + mapS - (z - z0) * k - (mapS - (z1 - z0) * k)];
+    c.lineJoin = 'round';
+    for (const [lw, col] of [[6, 'rgba(0,0,0,0.7)'], [3, '#e8eefc']] as const) {
+      c.strokeStyle = col; c.lineWidth = lw;
+      c.beginPath();
+      preview.samples.forEach((p, i) => { if (i % 4) return; const [a, b] = P(p.x, p.z); if (i) c.lineTo(a, b); else c.moveTo(a, b); });
+      c.closePath(); c.stroke();
+    }
+    // weather part of the lap in its colour
+    c.strokeStyle = st.weather === 'snow' ? '#9fe4ff' : '#4fb3ff'; c.lineWidth = 3;
+    c.beginPath();
+    let on = false;
+    preview.samples.forEach((p, i) => {
+      if (i % 2) return;
+      const [a, b] = P(p.x, p.z);
+      if (p.wet > 0.5) { if (on) c.lineTo(a, b); else c.moveTo(a, b); on = true; } else on = false;
+    });
+    if (st.weather !== 'none') c.stroke();
+    const [sx, sy] = P(preview.samples[0].x, preview.samples[0].z);
+    c.fillStyle = '#ffd23a'; c.fillRect(sx - 3, sy - 3, 6, 6);
+    // arrows at the card edges
+    const ay = narrow ? fy + fh / 2 - 14 : cy0 + chH / 2 - 30;
+    for (const [dir, bx] of [[-1, cx0 + 6], [1, cx0 + cw - 30]] as const) {
+      c.fillStyle = '#ffd23a';
+      c.fillRect(bx, ay, 24, 28);
+      this.text(dir < 0 ? '<' : '>', bx + 12, ay + 5, 18, '#111', 'center', false);
+      this.hit(bx - 8, ay - 10, 40, 48, `stage:${dir}`);
+    }
+    // page dots
+    STAGES.forEach((_, i) => {
+      c.fillStyle = i === idx ? '#ffd23a' : '#3a4a70';
+      c.fillRect(W / 2 - STAGES.length * 7 + i * 14 + 3, cy0 + chH - 32, 8, 8);
+    });
+    // START
+    const pulse = 0.75 + 0.25 * Math.sin(t * 5);
+    const bw = 170, bx = W / 2 - bw / 2, by = cy0 + chH + 12;
+    c.fillStyle = `rgba(70,200,110,${pulse})`;
+    c.fillRect(bx, by, bw, 30);
+    this.text(`▶ ${T().go}`, W / 2, by + 7, 16, '#111', 'center', false);
+    this.hit(bx - 6, by - 6, bw + 12, 42, 'stagego');
+  }
+
   title(t: number, padHint: boolean, touch = false) {
     const cx = this.w / 2;
     this.ctx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -217,10 +440,15 @@ export class Hud {
     this.yuLogo(cx, 56 + oy, 1);
     const d = T();
     this.hit(0, 0, this.w, this.h, 'title');
-    this.text(`${d.stage}: VODNO FOREST`, cx, 196 + oy, 13, '#cfe0ff', 'center');
-    this.text(d.place, cx, 214 + oy, 11, '#9ab', 'center');
+    const st = stage();
+    const head = `${d.stage}: ${stageName()}`;
+    this.ctx.font = 'bold 13px "Courier New", monospace';
+    const tw = this.ctx.measureText(head).width;
+    this.flag(st.flag, cx - tw / 2 - 30, 194 + oy, 24, 15);
+    this.text(head, cx, 196 + oy, 13, '#cfe0ff', 'center');
+    this.text(stageCountry(), cx, 214 + oy, 11, '#9ab', 'center');
     this.text(`${d.credit} BOJAN BOZINOVSKI - BUSH`, cx, this.h - 62, 11, '#ffd23a', 'center');
-    if (Math.floor(t * 2) % 2 === 0) this.text(padHint ? d.pressPad : touch ? d.pressEnter.replace(/ENTER|INVIO/, 'OK') : d.pressEnter, cx, 312 + oy, 18, '#fff', 'center');
+    if (Math.floor(t * 2) % 2 === 0) this.text(padHint ? d.pressPad : touch ? d.pressEnter.replace(/ENTER|INVIO/, 'OK') : d.pressEnter, cx, 334 + oy, 18, '#fff', 'center');
     this.langBar(cx, 232 + oy, t);
     if (!touch) {
       this.fitText(d.keys, cx, this.h - 40, 9, '#9ab');
@@ -327,7 +555,7 @@ export class Hud {
     turbo: number; boosting: boolean;
     kmh: number; rpm: number; redline: number; gear: number; reversing: boolean;
     cars: { x: number; z: number; color: number[]; player: boolean }[];
-    wrongWay: boolean; wet: number; message: string | null; messageT: number; camName: string | null;
+    wrongWay: boolean; wet: number; snow?: boolean; message: string | null; messageT: number; camName: string | null;
   }) {
     const c = this.ctx, W = this.w, H = this.h;
     // position
@@ -411,7 +639,7 @@ export class Hud {
       const s = car.player ? 5 : 3;
       c.fillRect(Math.round(mx + x - s / 2), Math.round(my + y - s / 2), s, s);
     }
-    if (o.wet > 0.3) this.text(d.wet, mx + 2, my - 20, 11, '#7cf');
+    if (o.wet > 0.3) this.text(o.snow ? TS().snow : d.wet, mx + 2, my - 20, 11, o.snow ? '#fff' : '#7cf');
 
     if (o.wrongWay && Math.floor(o.time * 3) % 2 === 0) this.text(d.wrongWay, W / 2, H / 2 - 60, 26, '#ff4a2a', 'center');
     if (o.message) {

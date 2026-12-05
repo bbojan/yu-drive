@@ -242,3 +242,26 @@ export function localName(s: string) {
   const l = lang();
   return l.cyr ? toCyr(s, l.id === 'mk' ? 'mk' : 'sr') : s;
 }
+
+// ------------------------------------------------------------ stage select
+export type Cond = 'night' | 'golden' | 'sunrise' | 'sunny' | 'day' | 'halfRain' | 'halfSnow';
+type StageDict = { title: string; lap: string; snow: string; cond: Record<Cond, string> };
+const latinBCMS = (snow: string, ijek = true): StageDict => ({
+  title: 'IZBOR STAZE', lap: 'KRUG', snow: ijek ? snow : 'SNEG',
+  cond: { night: 'NOĆ', golden: 'ZLATNI SAT', sunrise: 'IZLAZAK SUNCA', sunny: 'SUNČANO', day: 'DAN', halfRain: 'POLA STAZE KIŠA', halfSnow: `POLA STAZE ${ijek ? snow : 'SNEG'}` },
+});
+const STAGE_UI: Record<string, StageDict> = {
+  mk: { title: 'ИЗБОР НА ПАТЕКА', lap: 'КРУГ', snow: 'СНЕГ', cond: { night: 'НОЌ', golden: 'ЗЛАТЕН ЧАС', sunrise: 'ИЗГРЕВ', sunny: 'СОНЧЕВО', day: 'ДЕН', halfRain: 'ПОЛА ПАТЕКА ДОЖД', halfSnow: 'ПОЛА ПАТЕКА СНЕГ' } },
+  sl: { title: 'IZBIRA PROGE', lap: 'KROG', snow: 'SNEG', cond: { night: 'NOČ', golden: 'ZLATA URA', sunrise: 'SONČNI VZHOD', sunny: 'SONČNO', day: 'DAN', halfRain: 'POL PROGE DEŽ', halfSnow: 'POL PROGE SNEG' } },
+  hr: { ...latinBCMS('SNIJEG'), title: 'ODABIR STAZE' },
+  bs: latinBCMS('SNIJEG'),
+  sr: { title: 'ИЗБОР СТАЗЕ', lap: 'КРУГ', snow: 'СНЕГ', cond: { night: 'НОЋ', golden: 'ЗЛАТНИ САТ', sunrise: 'ИЗЛАЗАК СУНЦА', sunny: 'СУНЧАНО', day: 'ДАН', halfRain: 'ПОЛА СТАЗЕ КИША', halfSnow: 'ПОЛА СТАЗЕ СНЕГ' } },
+  cnr: latinBCMS('SNIJEG'),
+  it: { title: 'SCELTA TRACCIATO', lap: 'GIRO', snow: 'NEVE', cond: { night: 'NOTTE', golden: 'ORA DORATA', sunrise: 'ALBA', sunny: 'SOLE', day: 'GIORNO', halfRain: 'METÀ PIOGGIA', halfSnow: 'METÀ NEVE' } },
+  srl: latinBCMS('SNEG', false),
+  en: { title: 'SELECT STAGE', lap: 'LAP', snow: 'SNOW', cond: { night: 'NIGHT', golden: 'GOLDEN HOUR', sunrise: 'SUNRISE', sunny: 'SUNNY', day: 'DAY', halfRain: 'HALF RAIN', halfSnow: 'HALF SNOW' } },
+};
+export const TS = () => STAGE_UI[lang().id];
+
+/** Flag shown next to each language in the chooser. */
+export const LANG_FLAG: Record<string, string> = { mk: 'MK', sl: 'SI', hr: 'HR', bs: 'BA', sr: 'RS', cnr: 'CG', it: 'IT', srl: 'RS', en: 'GB' };
