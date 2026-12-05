@@ -3,7 +3,7 @@
 The UI language is chosen on the title screen (tap or click a flag in the row, `L` key or
 D-pad ← →) or in the LANGUAGE row of car select. The choice is
 saved in `localStorage` (`yudrive.lang`). **Serbian (Cyrillic)** is the default.
-Each language shows its flag above its plate code (Trieste shows the Italian flag and
+Each language shows its flag above its plate code (Italiano shows the Italian flag and
 English the British one).
 
 The language also sets the **player's licence-plate code** (English drives with MK). The rival who
@@ -18,7 +18,7 @@ different.
 | BA    | Bosanski            | Latin    | MIRZA        |
 | RS    | Српски              | Cyrillic | DRAGAN       |
 | MN    | Crnogorski          | Latin    | MILO         |
-| TS    | Italiano (Trieste)  | Latin    | BRUNO        |
+| I     | Italiano            | Latin    | BRUNO        |
 | SR    | Srpski, latinica (Belgrade) | Latin | BRANKO  |
 | MK    | English             | Latin    | (GOCE sits out) |
 
