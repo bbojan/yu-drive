@@ -30,6 +30,10 @@ const CSS = `
 #radio .head.on { box-shadow: inset 0 0 0 2px #ffd23a, 2px 2px 0 #000; }
 #radio .panel { display: none; margin-top: 6px; width: 220px; background: rgba(8,14,30,0.88); border-top: 1px solid #78aaff; border-bottom: 1px solid #78aaff; padding: 6px; }
 #radio.open .panel { display: block; }
+#radio .name { position: absolute; left: 0; top: 40px; max-width: 88px; font-size: 9px; letter-spacing: 0; color: #9cff5a; text-shadow: 1px 1px 0 #000, 0 0 2px #6f6;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+#radio .name.off { color: #8a94a8; text-shadow: 1px 1px 0 #000; }
+#radio.open .name { display: none; }
 #radio .lcd { background: #1b2a10; color: #9cff5a; padding: 4px 6px; margin-bottom: 6px; height: 14px; overflow: hidden; white-space: nowrap; letter-spacing: 1px; text-shadow: 0 0 2px #6f6; }
 #radio .st { display: block; width: 100%; text-align: left; background: none; color: #cfe0ff; border: 0; padding: 4px 6px; }
 #radio .st:hover, #radio .st.sel { background: rgba(255,210,58,0.2); color: #ffd23a; }
@@ -64,6 +68,7 @@ export class Radio {
   playing = false;
   private userTouched = false;
   private toastEl!: HTMLDivElement;
+  private nameEl!: HTMLDivElement;
   private toastTimer = 0;
   private padPrev = false;
   private volEl!: HTMLInputElement;
@@ -115,7 +120,10 @@ export class Radio {
     vol.addEventListener('keydown', (e) => e.preventDefault());
     row.append(this.pp, vol);
     panel.appendChild(row);
-    this.root.append(this.head, panel);
+    // station name under the button while the panel is closed
+    this.nameEl = document.createElement('div');
+    this.nameEl.className = 'name';
+    this.root.append(this.head, this.nameEl, panel);
     document.body.appendChild(this.root);
 
     this.toastEl = document.createElement('div');
@@ -215,6 +223,8 @@ export class Radio {
   private render(status?: string) {
     const s = STATIONS[this.current];
     this.lcd.textContent = `${s.name} ${status ?? (this.playing ? T().live : T().radioOff)}`;
+    this.nameEl.textContent = `\u266A ${s.name.replace(/^NAXI /, "")}`;
+    this.nameEl.classList.toggle('off', !this.playing);
     this.pp.textContent = this.playing ? '❚❚' : '▶';
     this.head.classList.toggle('on', this.playing);
     this.stButtons.forEach((b, i) => b.classList.toggle('sel', i === this.current));
