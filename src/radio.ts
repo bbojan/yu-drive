@@ -40,7 +40,7 @@ const CSS = `
 #radio .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
 #radio .pp { width: 34px; height: 24px; background: #ffd23a; color: #111; border: 0; box-shadow: 2px 2px 0 #000; }
 #radio input[type=range] { flex: 1; accent-color: #ffd23a; }
-#radio-toast { position: fixed; left: 50%; top: 68%; transform: translateX(-50%) skewX(-12deg); z-index: 21; pointer-events: none;
+#radio-toast { position: fixed; left: 50%; top: 10px; transform: translateX(-50%) skewX(-12deg); z-index: 21; pointer-events: none;
   font: bold 18px "Courier New", monospace; color: #9cff5a; background: rgba(10,20,6,0.85); border-top: 2px solid #ffd23a; border-bottom: 2px solid #ffd23a;
   padding: 6px 18px; letter-spacing: 2px; text-shadow: 0 0 3px #6f6, 2px 2px 0 #000; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
 #radio-toast.show { opacity: 1; }

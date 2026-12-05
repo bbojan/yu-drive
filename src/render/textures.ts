@@ -371,7 +371,7 @@ export function makeTextures(device: pc.GraphicsDevice): Textures {
 }
 
 /** Yugoslav-style licence plate: black plate, white characters, "XX - TEXT". */
-export function plateTexture(device: pc.GraphicsDevice, code: string, text: string) {
+export function plateTexture(device: pc.GraphicsDevice, code: string, text: string, colors: [string, string] = ['#111111', '#eeeeee']) {
   const c = makeCanvas(96, 24);
   const ctx = c.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
@@ -379,7 +379,7 @@ export function plateTexture(device: pc.GraphicsDevice, code: string, text: stri
   ctx.fillRect(0, 0, 96, 24);
   ctx.fillStyle = '#111';
   ctx.fillRect(1, 1, 94, 22);
-  const t = `${code} - ${text}`.toUpperCase().slice(0, 14);
+  const t = (code ? `${code} - ${text}` : text).toUpperCase().slice(0, 14);
   let size = 15;
   ctx.font = `bold ${size}px "Courier New", monospace`;
   while (ctx.measureText(t).width > 88 && size > 7) {
@@ -390,13 +390,16 @@ export function plateTexture(device: pc.GraphicsDevice, code: string, text: stri
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(t, 48, 12.5);
-  // hard threshold: no anti-aliasing, pure pixels
+  // hard threshold: no anti-aliasing, pure pixels in the plate's two colours
+  const hex = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+  const bg = hex(colors[0]), fg = hex(colors[1]), rim = [232, 232, 232];
   const img = ctx.getImageData(0, 0, 96, 24);
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) {
+    const px = (i / 4) % 96, py = Math.floor(i / 4 / 96);
     const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
-    const v = lum > 110 ? 236 : 17;
-    d[i] = d[i + 1] = d[i + 2] = v;
+    const v = px === 0 || py === 0 || px === 95 || py === 23 ? rim : lum > 110 ? fg : bg;
+    d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2];
     d[i + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);

@@ -15,6 +15,7 @@ import { Hud, RaceRow } from './hud';
 import { clamp, lerp, rng } from './util';
 import { Radio } from './radio';
 import { T, TS, lang, cycleLang, onLang, setLang } from './i18n';
+import { SpecialPlate, currentPlate, cyclePlate, recordRace, PLATE_COLORS, plateLabel } from './plates';
 
 type State = 'loading' | 'title' | 'stage' | 'select' | 'countdown' | 'race' | 'results';
 // Rivals: plate code of another republic / city + a name from there. The one
@@ -107,6 +108,7 @@ class Game {
   orbit: { i: number; a: number; d: number; h: number } | null = null;
   worldRoot: pc.Entity | null = null;
   loadInfo = { step: '', frac: 0 };
+  freshPlates: SpecialPlate[] = [];
   stagePick = stageIndex();
   private previews = new Map<number, Track>();
   /** Rain hiss level: full rain, a drizzle in Belgrade, near silence in snow. */
@@ -234,8 +236,10 @@ class Game {
     const build = buildCarMesh(device, spec);
     const mat = M.carMaterial(color, build.atlas);
     body.addComponent('render', { meshInstances: [new pc.MeshInstance(build.mesh, mat)], layers: [this.r.layers.world.id] });
-    // Yugoslav-style plates: the driver's name goes on the rear plate
-    const nickTex = plateTexture(device, plate, name);
+    // Yugoslav-style plates: the driver's name goes on the rear plate; the
+    // player can show an unlocked special plate instead
+    const sp = isPlayer ? currentPlate() : null;
+    const nickTex = sp ? plateTexture(device, '', plateLabel(sp), PLATE_COLORS[sp.style]) : plateTexture(device, plate, name);
     const nickMat = M.worldMaterial(nickTex, 0, false);
     const pq = plateQuad(device, 0.52, 0.13);
     const rearPlate = new pc.Entity('plateRear');
@@ -480,6 +484,7 @@ class Game {
       case 'title': push('confirm'); break;
       case 'stage': this.stagePick = (this.stagePick + n + STAGES.length) % STAGES.length; this.audio.blip(); break;
       case 'stagego': push('confirm'); break;
+      case 'stagebtn': push('confirm'); break;
       case 'results': push('confirm'); break;
       case 'back': push('back'); break;
       case 'lang': setLang(n); this.audio.blip(); break;
@@ -489,7 +494,7 @@ class Game {
         if (this.editingNick) { if (n !== 3) this.stopNickEdit(); else break; }
         const side = Number(b);
         this.selRow = n;
-        if (n === 3 || n === 5) push('confirm');
+        if (n === 3 || n === 6) push('confirm');
         else if (side) push(side < 0 ? 'left' : 'right');
         else this.audio.blip();
         break;
@@ -512,25 +517,27 @@ class Game {
       if (actions.includes('confirm') || actions.includes('back')) this.stopNickEdit();
     } else {
       for (const a of actions) {
-        if (a === 'up') { this.selRow = (this.selRow + 5) % 6; this.audio.blip(); }
-        if (a === 'down') { this.selRow = (this.selRow + 1) % 6; this.audio.blip(); }
+        if (a === 'up') { this.selRow = (this.selRow + 6) % 7; this.audio.blip(); }
+        if (a === 'down') { this.selRow = (this.selRow + 1) % 7; this.audio.blip(); }
         if (a === 'left' || a === 'right') {
           const d = a === 'left' ? -1 : 1;
           if (this.selRow === 0) { this.carIdx = (this.carIdx + d + CARS.length) % CARS.length; this.colorIdx = 0; this.buildRacers(); }
           if (this.selRow === 1) { this.colorIdx = (this.colorIdx + d + 4) % 4; this.refreshPlayerCar(); }
           if (this.selRow === 2) this.laps = clamp(this.laps + d, 1, 9);
-          if (this.selRow === 4) cycleLang(d);
+          if (this.selRow === 4) { cyclePlate(d); this.refreshPlayerCar(); }
+          if (this.selRow === 5) cycleLang(d);
           this.audio.blip();
         }
         if (a === 'confirm') {
           if (this.selRow === 3) this.startNickEdit();
-          else if (this.selRow === 5 || this.selRow === 0) {
+          else if (this.selRow === 6 || this.selRow === 0) {
             this.audio.beep(false);
             this.setupRace();
             this.setState('countdown');
             return;
-          } else if (this.selRow === 4) cycleLang(1);
-          else this.selRow = Math.min(this.selRow + 1, 5);
+          } else if (this.selRow === 4) { cyclePlate(1); this.refreshPlayerCar(); }
+          else if (this.selRow === 5) cycleLang(1);
+          else this.selRow = Math.min(this.selRow + 1, 6);
         }
         if (a === 'back') { this.stagePick = stageIndex(); this.setState('stage'); return; }
       }
@@ -672,6 +679,9 @@ class Game {
       }
     }
     const sorted = [...this.racers].sort((a, b) => (a.finish ?? 1e9) - (b.finish ?? 1e9));
+    // achievement plates (demo autopilot races do not count)
+    this.freshPlates = this.autopilot ? [] : recordRace(stage().id, sorted[0] === this.player, CARS[this.carIdx].id);
+    if (this.freshPlates.length) this.audio.beep(true);
     this.results = sorted.map((r) => ({ name: `${r.plate} ${r.name.toUpperCase()}`, car: r.spec.name, isPlayer: r.isPlayer, time: r.finish, best: r.best, color: r.color }));
     this.setState('results');
     this.audio.silenceCars();
@@ -680,7 +690,7 @@ class Game {
   private updateResults(actions: MenuAction[], dt: number) {
     for (const r of this.racers) this.syncVisual(r, dt);
     this.updateCamera(dt, actions);
-    this.hud.results(this.results, this.time);
+    this.hud.results(this.results, this.time, this.freshPlates);
     if (actions.includes('confirm')) { this.setupRace(); this.setState('countdown'); }
     else if (actions.includes('back')) { this.setState('select'); this.buildRacers(); }
   }

@@ -3,6 +3,7 @@ import { Track } from './world/track';
 import { clamp } from './util';
 import { T, TS, lang, localName, LANGS, langIndex, LANG_FLAG } from './i18n';
 import { Stage, stage, stageName, stageCountry, STAGES } from './world/stage';
+import { PT, PLATES, PLATE_COLORS, SpecialPlate, currentPlate, nextLocked, unlockedPlates, plateLabel } from './plates';
 
 export interface RaceRow {
   name: string;
@@ -313,6 +314,18 @@ export class Hud {
     c.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
   }
 
+  /** A licence plate as drawn on the HUD (special plates in their colours). */
+  drawPlate(text: string, x: number, y: number, w: number, h: number, colors: [string, string] = ['#111111', '#eeeeee']) {
+    const c = this.ctx;
+    c.fillStyle = '#e8e8e8';
+    c.fillRect(x - 1, y - 1, w + 2, h + 2);
+    c.fillStyle = colors[0];
+    c.fillRect(x, y, w, h);
+    c.font = `bold ${Math.round(h * 0.7)}px "Courier New", monospace`;
+    const size = Math.max(7, Math.min(Math.round(h * 0.7), Math.floor((h * 0.7 * (w - 8)) / Math.max(1, c.measureText(text).width))));
+    this.text(text, x + w / 2, y + (h - size) / 2 + 1, size, colors[1], 'center', false);
+  }
+
   /** Prominent language chooser: a row of flags with plates, the chosen one lit. */
   langBar(cx: number, y: number, t: number) {
     const c = this.ctx, L = LANGS, cur = langIndex();
@@ -444,9 +457,13 @@ export class Hud {
     const head = `${d.stage}: ${stageName()}`;
     this.ctx.font = 'bold 13px "Courier New", monospace';
     const tw = this.ctx.measureText(head).width;
-    this.flag(st.flag, cx - tw / 2 - 30, 194 + oy, 24, 15);
-    this.text(head, cx, 196 + oy, 13, '#cfe0ff', 'center');
-    this.text(stageCountry(), cx, 214 + oy, 11, '#9ab', 'center');
+    // the stage line is a button: tap / click opens stage select
+    const bw = Math.max(tw, 120) + 80, bx = cx - bw / 2;
+    this.panel(bx, 186 + oy, bw, 37, 0.65);
+    this.flag(st.flag, cx - tw / 2 - 30, 190 + oy, 24, 15);
+    this.text(head, cx, 191 + oy, 13, '#cfe0ff', 'center');
+    this.text(`${stageCountry()}  ▶`, cx, 207 + oy, 11, '#ffd23a', 'center');
+    this.hit(bx, 186 + oy, bw, 37, 'stagebtn');
     this.text(`${d.credit} BOJAN BOZINOVSKI - BUSH`, cx, this.h - 62, 11, '#ffd23a', 'center');
     if (Math.floor(t * 2) % 2 === 0) this.text(padHint ? d.pressPad : touch ? d.pressEnter.replace(/ENTER|INVIO/, 'OK') : d.pressEnter, cx, 334 + oy, 18, '#fff', 'center');
     this.langBar(cx, 232 + oy, t);
@@ -502,14 +519,14 @@ export class Hud {
     this.text(`${carIdx + 1} / ${CARS.length}`, px + 10, py + 214, 10, '#789');
 
     // right panel: options
-    const ox = narrow ? px : W - 226, oy = narrow ? this.h - 262 : 64;
-    this.panel(ox, oy, 210, 252);
-    const rows = d.rows;
+    const ox = narrow ? px : W - 226, oy = narrow ? this.h - 298 : 64;
+    this.panel(ox, oy, 210, 288);
+    const rows = [...d.rows.slice(0, 4), PT().row, ...d.rows.slice(4)];
     rows.forEach((r, i) => {
       const y = oy + 10 + i * 36;
       const sel = row === i;
       // whole row selects; the drawn arrow buttons at the panel edges step
-      const arrows = i === 0 || i === 2 || i === 4;
+      const arrows = i === 0 || i === 2 || i === 4 || i === 5;
       this.hit(ox + 4, y - 4, 202, 36, `row:${i}:0`);
       if (sel) {
         this.ctx.fillStyle = `rgba(255,210,58,${0.18 + 0.1 * Math.sin(t * 6)})`;
@@ -520,7 +537,7 @@ export class Hud {
       if (i === 0) val = localName(spec.name);
       if (i === 2) val = `${laps}`;
       if (i === 3) val = editingNick ? `${nick}${Math.floor(t * 3) % 2 ? '_' : ' '}` : nick || localName(defaultNick);
-      if (i === 4) val = lang().name;
+      if (i === 5) val = lang().name;
 
       if (i === 1) {
         spec.colors.forEach((c, k) => {
@@ -538,8 +555,12 @@ export class Hud {
           this.text(dir < 0 ? '<' : '>', bx + 12, y + 13, 14, sel ? '#111' : '#fff', 'center', false);
           this.hit(bx - 6, y - 4, 36, 36, `row:${i}:${dir}`);
         }
-        this.text(val, ox + 105, y + 14, val.length > 14 ? 11 : 14, '#fff', 'center', false);
-      } else if (i === 5) {
+        if (i === 4) {
+          const sp = currentPlate();
+          this.drawPlate(sp ? plateLabel(sp) : `${lang().plate} - ${localName(nick || defaultNick)}`.toUpperCase().slice(0, 14), ox + 40, y + 12, 130, 18, sp ? PLATE_COLORS[sp.style] : undefined);
+          if (!sp) this.text(PT().normal, ox + 105, y + 31, 7, '#789', 'center', false);
+        } else this.text(val, ox + 105, y + 14, val.length > 14 ? 11 : 14, '#fff', 'center', false);
+      } else if (i === 6) {
         // always-visible START button: tap / click starts the race
         const pulse = 0.75 + 0.25 * Math.sin(t * 5);
         this.ctx.fillStyle = sel ? `rgba(255,210,58,${pulse})` : 'rgba(70,200,110,0.85)';
@@ -547,7 +568,10 @@ export class Hud {
         this.text(`▶ ${d.go}`, ox + 130, y + 13, 14, '#111', 'center', false);
       } else this.text(val, ox + 12, y + 14, 14, '#fff', 'left', false);
     });
-    this.text(editingNick ? d.typeName : d.editHint, ox + 12, oy + 236, 9, '#789', 'left', false);
+    // hint line: typing help, or what unlocks the next plate
+    const nl = nextLocked();
+    const hint = editingNick ? d.typeName : row === 4 ? (nl ? `🔒 ${plateLabel(nl)}: ${PT().hint[nl.id]}` : `${unlockedPlates().length}/${PLATES.length}`) : d.editHint;
+    this.text(hint, ox + 12, oy + 272, 9, row === 4 ? '#ffd23a' : '#789', 'left', false);
   }
 
   race(o: {
@@ -664,7 +688,7 @@ export class Hud {
     opts.forEach((o, i) => this.text(i === sel ? `> ${o} <` : o, W / 2, 170 + i * 28, 16, i === sel ? '#ffd23a' : '#dde', 'center'));
   }
 
-  results(rows: RaceRow[], t: number) {
+  results(rows: RaceRow[], t: number, fresh: SpecialPlate[] = []) {
     const W = this.w;
     this.ctx.fillStyle = 'rgba(0,0,10,0.5)';
     this.ctx.fillRect(0, 0, W, this.h);
@@ -692,6 +716,15 @@ export class Hud {
         this.text(fmt(r.best), x0 + 410, y + 2, 9, '#9ab', 'left', false);
       }
     });
+    // newly unlocked plates, flashing
+    if (fresh.length) {
+      const y0 = 76 + 22 * rows.length + 30;
+      if (Math.floor(t * 3) % 2 === 0) this.text(`★ ${PT().fresh} ★`, W / 2, y0, 14, '#ffd23a', 'center');
+      fresh.forEach((p, i) => {
+        const pw2 = 120, gap = 14, all = fresh.length * pw2 + (fresh.length - 1) * gap;
+        this.drawPlate(plateLabel(p), W / 2 - all / 2 + i * (pw2 + gap), y0 + 22, pw2, 20, PLATE_COLORS[p.style]);
+      });
+    }
     if (Math.floor(t * 2) % 2 === 0) this.text(T().again, W / 2, this.h - 40, 12, '#fff', 'center');
   }
 

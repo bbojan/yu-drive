@@ -1,7 +1,7 @@
 # Stages
 
 Six circuits, one per country. Pick one on the **stage select** screen, which
-comes after the title screen. Use ← → / D-pad, the arrow buttons, or a tap or
+comes after the title screen. You can also tap or click the stage button on the title screen. Use ← → / D-pad, the arrow buttons, or a tap or
 click. Press ENTER or the START button to confirm. The choice is saved in
 `localStorage` (`yudrive.stage`).
 

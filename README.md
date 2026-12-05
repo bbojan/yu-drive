@@ -93,9 +93,20 @@ Turbo adds 60% drive while held. The tank lasts about 5 s and refills in about
   code. See [docs/LANGUAGES.md](docs/LANGUAGES.md).
 - **Licence plates**: your nickname goes on the rear plate, e.g. `RS - BOJAN`.
   Rivals carry the other codes.
+- **Achievement plates**: racing unlocks special plates. Pick one in the PLATE
+  row of car select. They are saved per browser, and demo (`?autopilot`) races don't count.
+
+  | Plate | How to unlock |
+  |-------|---------------|
+  | `YU-GO` | Finish a race |
+  | `YU - SFRJ` | Win a race |
+  | `YU - FIĆA 750` | Win in the Fića |
+  | `YU - JEDINSTVO` | Win on 3 different stages |
+  | `YU - BRATSTVO` | Finish on all 6 stages |
+  | `YU - TITO` | Win on all 6 stages |
 - **Car radio** with six Naxi stations. Ex-YU Rock starts on the first
-  click or key press. The station name shows under the radio button, and
-  big on screen when it changes.
+  click or key press. The station name shows under the radio button, and at
+  the top centre of the screen when it changes.
 - **Arcade rubber band**: the pack always stays close to you. Cars behind you
   get extra power and grip and use turbo on straights; cars ahead ease off.
   This is unfair on purpose, so every lap is a fight.
