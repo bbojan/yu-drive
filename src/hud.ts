@@ -58,8 +58,25 @@ export class Hud {
     this.h = h;
   }
 
+  /** Clickable / tappable regions of the last drawn menu (later = on top). */
+  hits: { x: number; y: number; w: number; h: number; id: string }[] = [];
+  touchLayout = false;
+
   clear() {
     this.ctx.clearRect(0, 0, this.w, this.h);
+    this.hits = [];
+  }
+
+  hit(x: number, y: number, w: number, h: number, id: string) {
+    this.hits.push({ x, y, w, h, id });
+  }
+
+  hitAt(x: number, y: number) {
+    for (let i = this.hits.length - 1; i >= 0; i--) {
+      const r = this.hits[i];
+      if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return r.id;
+    }
+    return null;
   }
 
   text(t: string, x: number, y: number, size: number, color = '#fff', align: CanvasTextAlign = 'left', shadow = true) {
@@ -168,11 +185,12 @@ export class Hud {
     L.forEach((l, i) => {
       const x = cx - total / 2 + i * (w + gap), yy = y + 16;
       const sel = i === cur;
+      this.hit(x - 3, yy - 6, w + 6, 26, `lang:${i}`);
       c.fillStyle = sel ? (Math.floor(t * 4) % 2 ? '#ffd23a' : '#ffe27a') : '#1a2440';
       c.fillRect(x - 2, yy - 2, w + 4, 18);
       c.fillStyle = sel ? '#fff' : '#0c1020';
       c.fillRect(x, yy, w, 14);
-      this.text(l.plate, x + w / 2, yy + 1, 11, sel ? '#111' : '#9ab', 'center', false);
+      this.text(l.id === 'en' ? 'EN' : l.plate, x + w / 2, yy + 1, 11, sel ? '#111' : '#9ab', 'center', false);
     });
     this.text(`< ${lang().name} >`, cx, y + 38, 14, '#ffd23a', 'center');
   }
@@ -183,6 +201,7 @@ export class Hud {
     this.ctx.fillRect(0, 0, this.w, this.h);
     this.yuLogo(cx, 56, 1);
     const d = T();
+    this.hit(0, 0, this.w, this.h, 'title');
     this.text(`${d.stage}: VODNO FOREST`, cx, 196, 13, '#cfe0ff', 'center');
     this.text(d.place, cx, 214, 11, '#9ab', 'center');
     this.text(`${d.credit} BOJAN BOZINOVSKI - BUSH`, cx, this.h - 62, 11, '#ffd23a', 'center');
@@ -197,6 +216,9 @@ export class Hud {
     const W = this.w;
     const d = T();
     this.logo(d.carSelect, W / 2, 14, 30);
+    this.panel(16, 40, 54, 18, 0.6);
+    this.text('◀ ESC', 22, 43, 11, '#cfe0ff', 'left', false);
+    this.hit(10, 34, 70, 30, 'back');
     // left panel: stats
     const px = 16, py = 64;
     this.panel(px, py, 210, 236);
@@ -238,6 +260,9 @@ export class Hud {
     rows.forEach((r, i) => {
       const y = oy + 10 + i * 36;
       const sel = row === i;
+      this.hit(ox + 4, y - 4, 70, 36, `row:${i}:-1`);
+      this.hit(ox + 74, y - 4, 62, 36, `row:${i}:0`);
+      this.hit(ox + 136, y - 4, 70, 36, `row:${i}:1`);
       if (sel) {
         this.ctx.fillStyle = `rgba(255,210,58,${0.18 + 0.1 * Math.sin(t * 6)})`;
         this.ctx.fillRect(ox + 4, y - 4, 202, 36);
@@ -253,6 +278,7 @@ export class Hud {
         spec.colors.forEach((c, k) => {
           this.ctx.fillStyle = k === colorIdx ? '#fff' : '#223';
           this.ctx.fillRect(ox + 12 + k * 30, y + 14, 24, 14);
+          this.hit(ox + 10 + k * 30, y + 4, 28, 28, `color:${k}`);
           this.ctx.fillStyle = rgb(c);
           this.ctx.fillRect(ox + 14 + k * 30, y + 16, 20, 10);
         });
@@ -286,7 +312,8 @@ export class Hud {
     this.text(`${pad(d.best)}${fmt(o.best)}`, tx + 8, 58, 11, '#ffd23a', 'left', false);
 
     // tacho (bottom right)
-    const cx = W - 74, cy = H - 70, R = 52;
+    // with touch sticks in both bottom corners the tacho moves to the centre
+    const cx = this.touchLayout ? W / 2 + 70 : W - 74, cy = H - 70, R = 52;
     c.fillStyle = 'rgba(8,14,30,0.55)';
     c.beginPath();
     c.arc(cx, cy, R + 6, 0, Math.PI * 2);
@@ -325,7 +352,7 @@ export class Hud {
     }
 
     // minimap
-    const mx = 14, my = H - 118;
+    const mx = 14, my = this.touchLayout ? 96 : H - 118;
     c.fillStyle = 'rgba(8,14,30,0.45)';
     c.fillRect(mx - 6, my - 6, 110, 110);
     c.strokeStyle = 'rgba(230,240,255,0.85)';
@@ -361,6 +388,7 @@ export class Hud {
     this.ctx.fillStyle = 'rgba(0,0,10,0.55)';
     this.ctx.fillRect(0, 0, W, H);
     this.logo(T().pause, W / 2, 90, 44);
+    opts.forEach((o, i) => this.hit(W / 2 - 150, 166 + i * 28, 300, 26, `pause:${i}`));
     opts.forEach((o, i) => this.text(i === sel ? `> ${o} <` : o, W / 2, 170 + i * 28, 16, i === sel ? '#ffd23a' : '#dde', 'center'));
   }
 
@@ -368,6 +396,7 @@ export class Hud {
     const W = this.w;
     this.ctx.fillStyle = 'rgba(0,0,10,0.5)';
     this.ctx.fillRect(0, 0, W, this.h);
+    this.hit(0, 0, W, this.h, 'results');
     this.logo(T().results, W / 2, 20, 40);
     const x0 = W / 2 - 230;
     this.panel(x0, 76, 460, 22 * rows.length + 20);

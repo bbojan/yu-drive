@@ -74,6 +74,10 @@ export class Input {
     this.padPrev = state;
   }
 
+  push(a: MenuAction) {
+    this.pressed.push(a);
+  }
+
   consume(): MenuAction[] {
     const out = this.pressed;
     this.pressed = [];

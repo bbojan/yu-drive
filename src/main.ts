@@ -13,7 +13,7 @@ import { Audio } from './audio';
 import { Hud, RaceRow } from './hud';
 import { clamp, lerp, rng } from './util';
 import { Radio } from './radio';
-import { T, lang, cycleLang, onLang } from './i18n';
+import { T, lang, cycleLang, onLang, setLang } from './i18n';
 
 type State = 'loading' | 'title' | 'select' | 'countdown' | 'race' | 'results';
 // Rivals: plate code of another republic / city + a name from there. The one
@@ -117,6 +117,17 @@ class Game {
     this.world = new World(this.track);
     this.hud = new Hud(this.hudCanvas, this.track);
     this.hud.loading(T().loading);
+    this.hud.touchLayout = this.input.touch.enabled;
+    // menus react to direct taps / clicks on their items
+    window.addEventListener('pointerdown', (e) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('#radio, #touch')) return;
+      if (this.state === 'race' && !this.paused) return;
+      if (this.state === 'countdown' || this.state === 'loading') return;
+      const r = this.hudCanvas.getBoundingClientRect();
+      const id = this.hud.hitAt(((e.clientX - r.left) / r.width) * this.hud.w, ((e.clientY - r.top) / r.height) * this.hud.h);
+      if (id) this.onTap(id);
+    });
     // new language -> new plate for the player (and a rival swap) while in the menus
     onLang(() => { if (this.state === 'title' || this.state === 'select') this.buildRacers(); });
     this.nickInput.value = this.nickname;
@@ -356,6 +367,29 @@ class Game {
     this.nickname = this.nickname.trim() || 'Bojan';
     this.nickInput.blur();
     this.refreshPlayerCar();
+  }
+
+  private onTap(id: string) {
+    const [kind, a, b] = id.split(':');
+    const n = Number(a);
+    const push = (x: MenuAction) => this.input.push(x);
+    switch (kind) {
+      case 'title': push('confirm'); break;
+      case 'results': push('confirm'); break;
+      case 'back': push('back'); break;
+      case 'lang': setLang(n); this.audio.blip(); break;
+      case 'pause': this.pauseSel = n; push('confirm'); break;
+      case 'color': if (this.editingNick) break; this.selRow = 1; this.colorIdx = n; this.refreshPlayerCar(); this.audio.blip(); break;
+      case 'row': {
+        if (this.editingNick) { if (n !== 3) this.stopNickEdit(); else break; }
+        const side = Number(b);
+        this.selRow = n;
+        if (n === 3 || n === 5) push('confirm');
+        else if (side) push(side < 0 ? 'left' : 'right');
+        else this.audio.blip();
+        break;
+      }
+    }
   }
 
   private refreshPlayerCar() {

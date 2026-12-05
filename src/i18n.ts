@@ -17,6 +17,7 @@ export const LANGS: Lang[] = [
   { id: 'cnr', plate: 'CG', name: 'CRNOGORSKI', cyr: false },
   { id: 'it', plate: 'TS', name: 'ITALIANO', cyr: false },
   { id: 'srl', plate: 'BG', name: 'SRPSKI (LATINICA)', cyr: false },
+  { id: 'en', plate: 'MK', name: 'ENGLISH', cyr: false },
 ];
 
 type Dict = {
@@ -174,7 +175,30 @@ const it: Dict = {
   },
 };
 
-const DICTS: Record<string, Dict> = { mk, sl, hr, bs, sr, cnr, it, srl };
+const en: Dict = {
+  stage: 'STAGE', place: 'SKOPJE, MACEDONIA', credit: 'a game by', pressEnter: 'PRESS ENTER', pressPad: 'PRESS (A) / START',
+  keys: 'ARROWS/WASD drive  SPACE handbrake  SHIFT turbo  C camera  R reset  ESC pause  M radio  N station  L language',
+  pad: 'PAD: stick steer  RT gas  LT brake  A handbrake  B turbo  Y camera  LB station',
+  language: 'LANGUAGE', carSelect: 'CAR SELECT', rows: ['CAR', 'COLOUR', 'LAPS', 'NICKNAME', 'LANGUAGE', 'START RACE'], go: 'GO',
+  typeName: 'TYPE NAME, ENTER TO OK', editHint: 'ENTER on NICKNAME to edit', stats: ['POWER', 'PWR/WT', 'GRIP', 'TOP SPD', 'ROLL'], gears: 'gears',
+  pos: 'POS', lap: 'LAP', time: 'TIME', best: 'BEST', wet: 'WET', wrongWay: 'WRONG WAY', finish: 'FINISH', finalLap: 'FINAL LAP',
+  goMsg: 'GO!', cams: ['CHASE', 'FAR CHASE', 'BUMPER'], pause: 'PAUSE', resume: 'RESUME', restart: 'RESTART', interlace: 'INTERLACE',
+  scanlines: 'SCANLINES', sound: 'SOUND', on: 'ON', off: 'OFF', quit: 'QUIT TO MENU', results: 'RESULTS',
+  again: 'ENTER / (A) : RACE AGAIN     ESC / (B) : MENU', loading: 'BUILDING VODNO...',
+  live: 'LIVE', radioOff: 'OFF', tuning: 'TUNING...', noSignal: 'NO SIGNAL', pressKey: 'PRESS ANY KEY',
+  blurbs: {
+    fica: 'Rear engine, light nose. The tail wants to overtake you.',
+    yugo45: 'Light and nimble. Front-wheel drive, eager to turn in.',
+    koral: 'The hot one. Five gears and a bad attitude.',
+    stojadin: 'Heavier, planted and honest. Understeers when pushed.',
+    osmica: 'Three-box saloon. Long trunk, calm on the brakes.',
+    golf: 'Boxy, light, quick. The fastest car in the field.',
+    katrca: 'Soft and floaty. Leans like a sailboat, never gives up.',
+    florida: 'Biggest car here, most power. Heavy in the hairpins.',
+  },
+};
+
+const DICTS: Record<string, Dict> = { mk, sl, hr, bs, sr, cnr, it, srl, en };
 
 const KEY = 'yudrive.lang';
 const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;

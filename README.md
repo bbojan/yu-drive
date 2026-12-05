@@ -42,17 +42,21 @@ npm run typecheck
 
 | Action       | Keyboard          | Gamepad        | Touch                         |
 |--------------|-------------------|----------------|-------------------------------|
-| Steer        | ← → / A D         | Left stick     | Left half: floating stick     |
-| Gas          | ↑ / W             | RT             | Right half: hold / push up    |
-| Brake / rev. | ↓ / S             | LT / X         | Right half: pull down         |
+| Steer        | ← → / A D         | Left stick     | Left circular stick (← →)     |
+| Gas          | ↑ / W             | RT             | Right circular stick up       |
+| Brake / rev. | ↓ / S             | LT / X         | Right circular stick down     |
 | Handbrake    | Space             | A / RB         | HB button                     |
 | Turbo        | Shift             | B              | TURBO button                  |
 | Camera       | C                 | Y              | CAM button                    |
 | Reset car    | R                 | Select         | –                             |
 | Pause        | Esc / P           | Start          | II button                     |
-| Language     | L                 | D-pad ← → on the title screen | LANG button   |
+| Language     | L                 | D-pad ← → on the title screen | Tap a plate   |
 | Radio on/off | M                 | –              | Radio button (top left)       |
 | Next station | N (Shift+N back)  | LB             | Radio panel                   |
+
+Menus also work with a mouse click or a tap directly on an item, so there are
+no on-screen menu buttons. The touch sticks and race buttons appear on phones
+(or with `?touch`).
 
 Turbo adds 60% drive while held. The tank lasts about 5 s and refills in about
 20 s. The TURBO gauge sits next to the tacho.
@@ -61,7 +65,7 @@ Turbo adds 60% drive while held. The tank lasts about 5 s and refills in about
 
 - **8 cars**, each built from its real dimensions. They go by folk nicknames and
   carry no logos. See [docs/CARS.md](docs/CARS.md).
-- **8 UI languages**. The language you choose also sets your licence-plate
+- **9 UI languages** (8 regional languages plus English). The language you choose also sets your licence-plate
   code. See [docs/LANGUAGES.md](docs/LANGUAGES.md).
 - **Licence plates**: your nickname goes on the rear plate, e.g. `RS - BOJAN`.
   Rivals carry the other codes.
