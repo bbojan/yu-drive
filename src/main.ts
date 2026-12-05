@@ -138,6 +138,10 @@ class Game {
     this.hud = new Hud(this.hudCanvas, this.track);
     this.hud.loading(TS().load.textures, 0);
     this.hud.touchLayout = this.input.touch.enabled;
+    this.input.touch.skipAt = (x, y) => {
+      const r = this.hudCanvas.getBoundingClientRect();
+      return this.hud.hitAt(((x - r.left) / r.width) * this.hud.w, ((y - r.top) / r.height) * this.hud.h) === 'trip';
+    };
     // menus react to direct taps / clicks on their items
     window.addEventListener('pointerdown', (e) => {
       const t = e.target as HTMLElement | null;

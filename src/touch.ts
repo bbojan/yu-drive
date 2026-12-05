@@ -47,6 +47,8 @@ export class TouchControls {
   brake = 0;
   handbrake = false;
   turbo = false;
+  /** Screen points (css px) that belong to a HUD button rather than a stick. */
+  skipAt: ((x: number, y: number) => boolean) | null = null;
   private root: HTMLDivElement;
   private sticks: Record<'l' | 'r', Stick | null> = { l: null, r: null };
   private push: (a: MenuAction) => void;
@@ -129,6 +131,7 @@ export class TouchControls {
     };
     z.addEventListener('pointerdown', (e) => {
       if (this.sticks[side]) return;
+      if (this.skipAt?.(e.clientX, e.clientY)) return; // a HUD button (TURBO label), not the stick
       e.preventDefault();
       try { z.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
       const [ox, oy] = centre();
