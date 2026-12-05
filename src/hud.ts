@@ -177,7 +177,7 @@ export class Hud {
     this.text(`< ${lang().name} >`, cx, y + 38, 14, '#ffd23a', 'center');
   }
 
-  title(t: number, padHint: boolean) {
+  title(t: number, padHint: boolean, touch = false) {
     const cx = this.w / 2;
     this.ctx.fillStyle = 'rgba(0,0,0,0.25)';
     this.ctx.fillRect(0, 0, this.w, this.h);
@@ -186,7 +186,7 @@ export class Hud {
     this.text(`${d.stage}: VODNO FOREST`, cx, 196, 13, '#cfe0ff', 'center');
     this.text(d.place, cx, 214, 11, '#9ab', 'center');
     this.text(`${d.credit} BOJAN BOZINOVSKI - BUSH`, cx, this.h - 62, 11, '#ffd23a', 'center');
-    if (Math.floor(t * 2) % 2 === 0) this.text(padHint ? d.pressPad : d.pressEnter, cx, 312, 18, '#fff', 'center');
+    if (Math.floor(t * 2) % 2 === 0) this.text(padHint ? d.pressPad : touch ? d.pressEnter.replace(/ENTER|INVIO/, 'OK') : d.pressEnter, cx, 312, 18, '#fff', 'center');
     this.langBar(cx, 232, t);
     this.text(d.keys, cx, this.h - 40, 9, '#9ab', 'center');
     this.text(d.pad, cx, this.h - 26, 9, '#9ab', 'center');

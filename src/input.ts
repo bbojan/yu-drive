@@ -1,5 +1,6 @@
 import { Controls } from './car/physics';
 import { clamp } from './util';
+import { TouchControls } from './touch';
 
 export type MenuAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'pause' | 'camera' | 'reset' | 'lang';
 
@@ -13,9 +14,11 @@ export class Input {
   private padPrev: boolean[] = [];
   private kSteer = 0;
   typing = false; // suppress game keys while a text field has focus
-  lastDevice: 'keyboard' | 'gamepad' = 'keyboard';
+  lastDevice: 'keyboard' | 'gamepad' | 'touch' = 'keyboard';
+  touch: TouchControls;
 
   constructor() {
+    this.touch = new TouchControls((a) => { this.pressed.push(a); this.lastDevice = 'touch'; });
     window.addEventListener('keydown', (e) => {
       if (this.typing) {
         if (e.key === 'Enter') this.pressed.push('confirm');
@@ -110,6 +113,15 @@ export class Input {
         handbrake = handbrake || !!p.buttons[0]?.pressed || !!p.buttons[5]?.pressed;
         turbo = turbo || !!p.buttons[1]?.pressed;
       }
+    }
+    const t = this.touch;
+    if (t.active && (t.steer || t.throttle || t.brake || t.handbrake || t.turbo)) {
+      this.lastDevice = 'touch';
+      steer = Math.sign(t.steer) * Math.pow(Math.abs(t.steer), 1.3);
+      throttle = Math.max(throttle, t.throttle);
+      brake = Math.max(brake, t.brake);
+      handbrake = handbrake || t.handbrake;
+      turbo = turbo || t.turbo;
     }
     return { steer: clamp(steer, -1, 1), throttle, brake, handbrake, turbo };
   }

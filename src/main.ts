@@ -293,6 +293,7 @@ class Game {
     this.input.poll();
     this.radio.pollPad();
     const actions = this.input.consume();
+    this.input.touch.setMode((this.state === 'race' || this.state === 'countdown') && !this.paused ? 'race' : 'menu');
     if (actions.includes('lang')) cycleLang(1);
     this.r.resize();
     this.hud.resize(Math.round((this.r.internalW * 448) / 540), 448);
@@ -328,7 +329,7 @@ class Game {
     this.r.camera.setPosition(s.x + s.rx * 12, s.y + 9 + Math.sin(this.time * 0.3) * 3, s.z + s.rz * 12);
     this.r.camera.lookAt(s2.x, s2.y + 2, s2.z);
     this.r.camera.camera!.fov = 55;
-    this.hud.title(this.time, this.input.lastDevice === 'gamepad');
+    this.hud.title(this.time, this.input.lastDevice === 'gamepad', this.input.touch.enabled);
     if (actions.includes('left')) cycleLang(-1);
     if (actions.includes('right')) cycleLang(1);
     if (actions.includes('confirm') || (actions.includes('pause') && this.input.lastDevice === 'gamepad')) {
