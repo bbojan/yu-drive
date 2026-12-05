@@ -54,7 +54,10 @@ export class TouchControls {
 
   constructor(push: (a: MenuAction) => void) {
     this.push = push;
-    this.enabled = new URLSearchParams(location.search).has('touch') || matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    // phones / tablets only: the PRIMARY pointer is a finger. Touch-screen
+    // laptops and desktops have a mouse/trackpad as primary and keep the keyboard UI.
+    const q = new URLSearchParams(location.search);
+    this.enabled = q.has('touch') || (!q.has('notouch') && matchMedia('(pointer: coarse)').matches && !matchMedia('(hover: hover)').matches);
     const st = document.createElement('style');
     st.textContent = CSS;
     document.head.appendChild(st);

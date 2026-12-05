@@ -52,6 +52,7 @@ The radio streams are HTTPS, so they play on the Pages site too.
 |---------------|------------------------------------------------------------|
 | `?autopilot`  | Skips the menus; the AI drives your car (demo / testing)   |
 | `?touch`      | Forces the on-screen touch controls on a desktop browser   |
+| `?notouch`    | Hides the touch controls on a phone or tablet              |
 
 ## Controls
 
@@ -70,8 +71,9 @@ The radio streams are HTTPS, so they play on the Pages site too.
 | Next station | N (Shift+N back)  | LB             | Radio panel                   |
 
 Menus also work with a mouse click or a tap directly on an item, so there are
-no on-screen menu buttons. The touch sticks and race buttons appear on phones
-(or with `?touch`).
+no on-screen menu buttons. The touch sticks and race buttons appear only on
+phones and tablets (devices whose main pointer is a finger), not on laptops or
+desktops, even with a touch screen. Use `?touch` to force them on.
 
 Turbo adds 60% drive while held. The tank lasts about 5 s and refills in about
 20 s. The TURBO gauge sits next to the tacho.
