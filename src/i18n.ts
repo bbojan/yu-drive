@@ -177,7 +177,9 @@ const it: Dict = {
 const DICTS: Record<string, Dict> = { mk, sl, hr, bs, sr, cnr, it, srl };
 
 const KEY = 'yudrive.lang';
-let current = Math.max(0, LANGS.findIndex((l) => l.id === (typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null)));
+const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
+// default: Serbian (Cyrillic); the choice is remembered between visits
+let current = Math.max(0, LANGS.findIndex((l) => l.id === (saved ?? 'sr')));
 const listeners: (() => void)[] = [];
 
 export const lang = () => LANGS[current];

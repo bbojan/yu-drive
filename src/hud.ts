@@ -1,7 +1,7 @@
 import { CARS, CarSpec } from './car/cars';
 import { Track } from './world/track';
 import { clamp } from './util';
-import { T, lang, localName } from './i18n';
+import { T, lang, localName, LANGS, langIndex } from './i18n';
 
 export interface RaceRow {
   name: string;
@@ -159,6 +159,24 @@ export class Hud {
     c.fillRect(x, y + h - 1, w, 1);
   }
 
+  /** Prominent language chooser: a row of plates, the chosen one lit. */
+  langBar(cx: number, y: number, t: number) {
+    const c = this.ctx, L = LANGS, cur = langIndex();
+    const w = 34, gap = 6, total = L.length * w + (L.length - 1) * gap;
+    this.panel(cx - total / 2 - 14, y - 6, total + 28, 66, 0.7);
+    this.text(`${T().language}  < L >`, cx, y, 11, '#9cf', 'center', false);
+    L.forEach((l, i) => {
+      const x = cx - total / 2 + i * (w + gap), yy = y + 16;
+      const sel = i === cur;
+      c.fillStyle = sel ? (Math.floor(t * 4) % 2 ? '#ffd23a' : '#ffe27a') : '#1a2440';
+      c.fillRect(x - 2, yy - 2, w + 4, 18);
+      c.fillStyle = sel ? '#fff' : '#0c1020';
+      c.fillRect(x, yy, w, 14);
+      this.text(l.plate, x + w / 2, yy + 1, 11, sel ? '#111' : '#9ab', 'center', false);
+    });
+    this.text(`< ${lang().name} >`, cx, y + 38, 14, '#ffd23a', 'center');
+  }
+
   title(t: number, padHint: boolean) {
     const cx = this.w / 2;
     this.ctx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -168,8 +186,8 @@ export class Hud {
     this.text(`${d.stage}: VODNO FOREST`, cx, 196, 13, '#cfe0ff', 'center');
     this.text(d.place, cx, 214, 11, '#9ab', 'center');
     this.text(`${d.credit} BOJAN BOZINOVSKI - BUSH`, cx, this.h - 62, 11, '#ffd23a', 'center');
-    if (Math.floor(t * 2) % 2 === 0) this.text(padHint ? d.pressPad : d.pressEnter, cx, 300, 18, '#fff', 'center');
-    this.text(`L  < ${lang().name} >  ${lang().plate}`, cx, 248, 12, '#9cff5a', 'center');
+    if (Math.floor(t * 2) % 2 === 0) this.text(padHint ? d.pressPad : d.pressEnter, cx, 312, 18, '#fff', 'center');
+    this.langBar(cx, 232, t);
     this.text(d.keys, cx, this.h - 40, 9, '#9ab', 'center');
     this.text(d.pad, cx, this.h - 26, 9, '#9ab', 'center');
   }
