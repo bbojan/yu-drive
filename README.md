@@ -1,0 +1,82 @@
+# YU DRIVE
+
+A PS2-era style rally-flavoured circuit racer in the browser. You race seven CPU
+drivers in Yugoslav-era cars on **Vodno Forest**, a forest stage on Vodno
+mountain above Skopje, Macedonia. Half of the lap runs in sun and the other half
+in rain.
+
+*A game by Bojan Bozinovski - Bush.*
+
+Built with **PlayCanvas** and **TypeScript**, bundled with **Vite**.
+
+## Run
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+The dev server runs at http://localhost:5199.
+
+```bash
+npm run build
+```
+
+`npm run build` writes a static build to `dist/`. You can host that folder on any static web server.
+
+```bash
+npm run typecheck
+```
+
+### URL switches
+
+| Switch        | Effect                                                     |
+|---------------|------------------------------------------------------------|
+| `?autopilot`  | Skips the menus; the AI drives your car (demo / testing)   |
+| `?touch`      | Forces the on-screen touch controls on a desktop browser   |
+
+## Controls
+
+| Action       | Keyboard          | Gamepad        | Touch                         |
+|--------------|-------------------|----------------|-------------------------------|
+| Steer        | ← → / A D         | Left stick     | Left half: floating stick     |
+| Gas          | ↑ / W             | RT             | Right half: hold / push up    |
+| Brake / rev. | ↓ / S             | LT / X         | Right half: pull down         |
+| Handbrake    | Space             | A / RB         | HB button                     |
+| Turbo        | Shift             | B              | TURBO button                  |
+| Camera       | C                 | Y              | CAM button                    |
+| Reset car    | R                 | Select         | –                             |
+| Pause        | Esc / P           | Start          | II button                     |
+| Language     | L                 | D-pad ← → on the title screen | LANG button   |
+| Radio on/off | M                 | –              | Radio button (top left)       |
+| Next station | N (Shift+N back)  | LB             | Radio panel                   |
+
+Turbo adds 60% drive while held. The tank lasts about 5 s and refills in about
+20 s. The TURBO gauge sits next to the tacho.
+
+## Features
+
+- **8 cars**, each built from its real dimensions. They go by folk nicknames and
+  carry no logos. See [docs/CARS.md](docs/CARS.md).
+- **8 UI languages**. The language you choose also sets your licence-plate
+  code. See [docs/LANGUAGES.md](docs/LANGUAGES.md).
+- **Licence plates**: your nickname goes on the rear plate, e.g. `RS - BOJAN`.
+  Rivals carry the other codes.
+- **Car radio** with six Naxi stations. Ex-YU Rock starts on the first
+  click or key press. The station name is shown when it changes.
+- **Arcade rubber band**: the pack always stays close to you. Cars behind you
+  get extra power and grip and use turbo on straights; cars ahead ease off.
+  This is unfair on purpose, so every lap is a fight.
+- **PS2 look**: a 540-line internal resolution, interlaced fields, nearest-filtered
+  textures, 6-bit dithered colour, scanlines, forest god rays and pixelated
+  road reflections in the wet half.
+- Keyboard, gamepad (with rumble) and phone touch controls.
+
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): code layout, render pipeline, physics and AI
+- [docs/CARS.md](docs/CARS.md): the cars and how their models are built
+- [docs/LANGUAGES.md](docs/LANGUAGES.md): languages, plates and drivers
