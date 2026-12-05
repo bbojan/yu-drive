@@ -23,7 +23,7 @@ export function roadMaterial(tex: pc.Texture) {
   return m;
 }
 
-export function carMaterial(paint: number[]) {
+export function carMaterial(paint: number[], atlas?: pc.Texture) {
   const m = new pc.ShaderMaterial({
     uniqueName: 'ps2car', vertexGLSL: S.carVS, fragmentGLSL: S.carFS,
     attributes: { aPosition: pc.SEMANTIC_POSITION, aNormal: pc.SEMANTIC_NORMAL, aColor: pc.SEMANTIC_COLOR },
@@ -31,6 +31,7 @@ export function carMaterial(paint: number[]) {
   m.setParameter('u_paint', paint);
   m.setParameter('u_shade', 1);
   m.setParameter('u_brake', 0);
+  if (atlas) m.setParameter('u_atlas', atlas);
   m.cull = pc.CULLFACE_BACK;
   m.update();
   return m;

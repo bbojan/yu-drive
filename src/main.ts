@@ -42,6 +42,7 @@ interface Racer {
   mat: pc.ShaderMaterial;
   nickTex: pc.Texture;
   nickMat: pc.ShaderMaterial;
+  atlas: pc.Texture;
   blob: pc.Entity;
   progress: number;
   maxLap: number;
@@ -100,6 +101,7 @@ class Game {
   results: RaceRow[] = [];
   autopilot = new URLSearchParams(location.search).has('autopilot');
   debugNoHud = false;
+  orbit: { i: number; a: number; d: number; h: number } | null = null;
 
   constructor() {
     const canvas = document.getElementById('gl') as HTMLCanvasElement;
@@ -174,7 +176,7 @@ class Game {
     const body = new pc.Entity('body');
     root.addChild(body);
     const build = buildCarMesh(device, spec);
-    const mat = M.carMaterial(color);
+    const mat = M.carMaterial(color, build.atlas);
     body.addComponent('render', { meshInstances: [new pc.MeshInstance(build.mesh, mat)], layers: [this.r.layers.world.id] });
     // Yugoslav-style plates: the driver's name goes on the rear plate
     const nickTex = plateTexture(device, plate, name);
@@ -215,7 +217,7 @@ class Game {
     root.addChild(blob);
     this.app.root.addChild(root);
     return {
-      spec, color, name, plate, phys: new CarPhysics(spec), ai: null, root, body, wheels, pivots, mat, nickTex, nickMat, blob,
+      spec, color, name, plate, phys: new CarPhysics(spec), ai: null, root, body, wheels, pivots, mat, nickTex, nickMat, blob, atlas: build.atlas,
       progress: 0, maxLap: 0, lapStart: 0, best: null, last: null, finish: null, shade: 1, bodyPitch: 0, bodyRoll: 0, bounce: 0, wrongTime: 0, isPlayer,
     };
   }
@@ -223,6 +225,7 @@ class Game {
   private destroyRacer(r: Racer) {
     r.root.destroy();
     r.nickTex.destroy();
+    r.atlas.destroy();
   }
 
   /** Player + the seven other cars, each model appearing once. */
@@ -235,7 +238,7 @@ class Game {
     const drivers = [...AI_DRIVERS].sort(() => R() - 0.5);
     others.forEach((ci, k) => {
       const spec = CARS[ci];
-      const col = spec.colors[Math.floor(R() * spec.colors.length)];
+      const col = spec.colors[0]; // each model in its signature factory colour
       const rc = this.makeRacer(spec, col, drivers[k][1], false, drivers[k][0]);
       // faster cars get slightly more conservative drivers so the field stays mixed
       rc.ai = new AIDriver(0.86 + R() * 0.1, 0.5 + R() * 0.5);
@@ -649,6 +652,15 @@ class Game {
       const l = Math.hypot(dx, dz); dx /= l; dz /= l;
     }
     let pos: pc.Vec3, look: pc.Vec3;
+    if (this.orbit) {
+      // debug showroom camera: orbit a car (window.game.orbit = {i, a, d, h})
+      const o = this.orbit, q = this.racers[o.i % this.racers.length].phys;
+      const yaw = q.yaw + o.a;
+      cam.setPosition(q.x + Math.sin(yaw) * o.d, q.y + o.h, q.z + Math.cos(yaw) * o.d);
+      cam.lookAt(new pc.Vec3(q.x, q.y + 0.7, q.z));
+      cam.camera!.fov = 40;
+      return;
+    }
     if (this.camMode === 2) {
       pos = new pc.Vec3(p.x + fx * 0.3, p.y + 1.05, p.z + fz * 0.3);
       look = new pc.Vec3(p.x + fx * 20, p.y + 0.9 + Math.tan(-p.pitch) * -20, p.z + fz * 20);

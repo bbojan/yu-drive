@@ -106,11 +106,15 @@ uniform mat4 matrix_viewProjection;
 varying vec4 vColor;
 varying vec3 vWorld;
 varying vec3 vNormal;
+varying vec3 vObj;
+varying vec3 vObjN;
 void main(void) {
   vec4 wp = matrix_model * vec4(aPosition, 1.0);
   vWorld = wp.xyz;
   vNormal = normalize(matrix_normal * aNormal);
   vColor = aColor;
+  vObj = aPosition;
+  vObjN = aNormal;
   gl_Position = matrix_viewProjection * wp;
 }
 `;
@@ -124,10 +128,26 @@ uniform vec3 u_ambientTint;
 uniform float u_planeY;
 uniform float u_rain;
 uniform vec3 view_position;
+uniform sampler2D u_atlas;
 varying vec4 vColor;
 varying vec3 vWorld;
 varying vec3 vNormal;
+varying vec3 vObj;
+varying vec3 vObjN;
 ${FOG}
+// atlas layout (see carModel.ts): side / front|rear / top views in metres
+vec4 atlasSample(vec3 p, vec3 n) {
+  vec3 an = abs(n);
+  vec2 uv;
+  if (an.x >= an.y && an.x >= an.z * 0.8) {
+    uv = vec2((p.z + 2.15) / 4.3, p.y / 1.65 * 0.375);
+  } else if (an.z >= an.y) {
+    uv = vec2((p.x + 0.9) / 1.8 * 0.5 + (n.z < 0.0 ? 0.5 : 0.0), 0.375 + p.y / 1.65 * 0.375);
+  } else {
+    uv = vec2((p.z + 2.15) / 4.3, 0.75 + (p.x + 0.9) / 1.8 * 0.25);
+  }
+  return texture2D(u_atlas, uv);
+}
 void main(void) {
   if (view_position.y < u_planeY && vWorld.y < u_planeY - 0.25) discard;
   float a = vColor.a;
@@ -136,6 +156,12 @@ void main(void) {
   bool paint = a > 0.9;
   bool lamp = a > 0.35 && a < 0.65;
   bool glass = a > 0.15 && a < 0.35;
+  if (a > 0.7 && a < 0.9) {
+    vec4 t = atlasSample(vObj, normalize(vObjN));
+    base = t.rgb;
+    paint = t.a > 0.85;
+    glass = t.a > 0.5 && t.a <= 0.85;
+  }
   if (paint) base *= u_paint;
   vec3 c;
   if (lamp) {
