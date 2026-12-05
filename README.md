@@ -31,6 +31,21 @@ npm run build
 npm run typecheck
 ```
 
+### Deploy to GitHub Pages
+
+The repo includes a GitHub Actions workflow, `.github/workflows/pages.yml`. On
+every push to `main` it builds the game and publishes `dist/` to GitHub
+Pages. The Vite `base` is `./`, so the build works under any repository name.
+
+One-time setup:
+
+1. Create a GitHub repository and push this project to its `main` branch.
+2. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+3. Push, or run the workflow by hand from the **Actions** tab. The game is then live at
+   `https://<user>.github.io/<repo>/`.
+
+The radio streams are HTTPS, so they play on the Pages site too.
+
 ### URL switches
 
 | Switch        | Effect                                                     |
