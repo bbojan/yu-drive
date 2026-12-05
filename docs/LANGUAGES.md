@@ -20,7 +20,7 @@ the grid are different.
 | MN    | Crnogorski          | Latin    | MILO         |
 | I     | Italiano            | Latin    | BRUNO        |
 | SR    | Srpski, latinica (Belgrade) | Latin | BRANKO  |
-| YU    | English             | Latin    | GOCE (rival GOCE sits out) |
+| YU    | English             | Latin    | BUSH         |
 
 All menu text, HUD labels, in-race messages, car descriptions, radio status
 text and the control hints are translated. In Cyrillic languages, car

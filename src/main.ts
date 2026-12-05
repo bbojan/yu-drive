@@ -500,9 +500,10 @@ class Game {
     this.refreshPlayerCar();
   }
 
-  /** Typed nickname, or the default name of the language's country (MK = GOCE, RS = DRAGAN, ...). */
+  /** Typed nickname, or the default name of the language's country (MK = GOCE, RS = DRAGAN, ..., English = BUSH). */
   get playerName() {
-    return this.nickname.trim() || (AI_DRIVERS.find(([p]) => p === lang().plate)?.[1] ?? 'GOCE');
+    // English (YU plate) has no rival of its own: its default driver is BUSH
+    return this.nickname.trim() || (AI_DRIVERS.find(([p]) => p === lang().plate)?.[1] ?? 'BUSH');
   }
 
   /** Play "Hej, Slaveni" with the radio paused, then bring the radio back; a second press stops it. */
